@@ -1,6 +1,14 @@
 # 3단계(phase2): 아이폰 홈 화면 앱(PWA) 틀
 
-먼저 `AGENTS.md`, `REPORT-phase1.md`, `local/feedback/`를 읽어라. 역할 분담은 phase1과 같다(너는 오프라인 작업, 인터넷·브라우저·git은 Claude가 하고 `REQUESTS.md`로 요청).
+먼저 `AGENTS.md`, `REPORT-phase1.md`, `local/feedback/`를 읽어라.
+
+## 환경 (phase1과 같음)
+- 너는 격리 환경이다. npm 설치·인터넷 다운로드·git 커밋·push는 Claude가 한다. 필요한 것은 `REQUESTS.md`에 정확히 적고 멈추거나, 없어도 되는 부분부터 진행하라.
+- 직접 시험: Claude가 시험 전용 헤드리스 Chrome을 127.0.0.1:9222에 띄워 두었다. `HARNESS_CDP_URL=http://127.0.0.1:9222`로 Playwright `connectOverCDP`를 써서 페이지를 열고 시험하라(`tools/harness.mjs` 참고). 개발 서버는 네가 직접 띄울 수 있으면 띄우고(예: `python -m http.server`), 안 되면 REQUESTS.md에 요청하라. 아이폰 크기는 viewport 390×844, 터치 에뮬레이션으로 확인하라.
+- phase1 결과: 한글판이 PC 브라우저에서 타이틀 → 오프닝 → 필드 이동까지 동작함(증거 local/feedback/verify1/). 키: RetroArch A=z(결정), B=x(취소), Y=a, X=shift, L=q, R=w, start=alt.
+
+## phase1에서 넘어온 화면 문제
+- 대사 이름 앞에 `?`가 찍힌다(예: `?「글쎄…」`, `?「카카로트, 이 별의 …」`, 증거 local/feedback/verify1/opening30.png, opening90.png). 원래는 특수 기호나 공백(예: 전각 공백, 화살표, 일본어 기호)일 가능성이 크다. 원본 문자 코드를 확인하고 글꼴에 없는 글자는 대체 글꼴(예: Neo둥근모, 게임 동봉 UmePlus)로 보충하거나 알맞은 문자로 바꿔라.
 
 ## 목표
 아이폰 Safari에서 홈 화면에 추가해 쓰는 앱. 처음 한 번 사용자가 파일을 넣으면 그 뒤로는 오프라인으로 바로 게임이 시작된다.
