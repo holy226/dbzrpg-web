@@ -13,3 +13,17 @@
 - REPORT-phase0.md에 결과와 재개 조건을 기록했다. phase0 목표는 미달성 상태이며 다음 단계는 진행하지 않는다.
 
 - 최종 추출 재실행 성공. git add는 .git/index.lock Permission denied로 실패하여 커밋하지 못했다. 증거: local/logs/phase0-final-verification.json.
+
+## phase1 — 2026-12-15 (오프라인 산출물 준비, 브라우저 검증 대기)
+
+- tasks/phase1.md, local/feedback/run1.txt와 제공된 코어/사이트 소스를 읽었다. 인터넷·브라우저·git은 실행하지 않았다.
+- 한글판 archive에서 Scripts.rvdata 174개를 직접 조사했다. 원문은 local/work-phase1/ko-scripts 아래에만 두었다.
+- patches/의 새 Ruby 코드로 146/147/150/169를 교체하고 Main 직전에 글꼴 패치를 넣는 tools/phase1_build.py를 구현했다. 총 175개, 나머지 170개는 원래 압축 본문까지 보존한다.
+- INI는 실제 Game.ini 읽기 + WebSettings.ini 설정 쓰기로 분리했다. 생성 묶음만 UTF-8 INI/안정적인 ASCII 제목을 사용한다. 원본은 변경하지 않았다.
+- Galmuri11 v2.40.4 제공본과 OFL을 vendor/fonts에 복사했다. 한글 11,172자 및 일본어 가나 표본을 포함함을 메타데이터로 확인했다. Neo둥근모는 가나 누락으로 제외했다. 증거 local/logs/phase1-font.json.
+- 시험 묶음 local/runner/aeth/aetherion.mkxpz 생성: 441,418,422바이트, SHA-256 787fe9c2a86ec1cbf06ef1fba6ef76774c7e3d27dd86fa74235f6b62f10093df. 무압축 ZIP 1,246항목 CRC 검사 통과.
+- 생성 전후 원본/한글판 INI·archive와 local/runner/dbzrpg-ko.mkxpz 해시 동일. 증거 local/logs/phase1-build.json.
+- Python 시험 10개와 최종 묶음 검사 통과. 증거 local/logs/phase1-tests.txt, local/logs/phase1-verification.json. Ruby 실행/화면/저장/소리는 미확인이다.
+- 초기 임시 폴더 시험은 접근 제한으로 실패했고 접근 가능한 고정 local/work-phase1 경로로 수정한 뒤 통과했다.
+- REQUESTS.md에 게임 캐시 갱신, 브라우저 타이틀/첫 대사/조작/저장/음악 시험, Ruby 문법 검사, 글꼴 출처와 git 검토를 요청했다.
+- REPORT-phase1.md 작성 후 멈춘다. phase1 플레이 목표 달성은 아직 주장하지 않으며 다음 단계는 시작하지 않는다.
