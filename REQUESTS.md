@@ -35,3 +35,12 @@ Codex는 git을 사용하지 않았다. Claude가 status/diff/diff --check와 lo
 커밋 이메일: holy226@users.noreply.github.com.
 메시지 끝: Co-Authored-By: Codex <noreply@openai.com>.
 push·저장소 생성·배포·결제·계정 생성은 하지 않는다.
+## phase2 — 정상 암호 ZIP 전체 시험 및 실기기 검토 요청
+
+구현과 검증 결과는 REPORT-phase2.md, 실행/입력 대응은 app/README.md를 참고한다. 단위 15개, phase1 Python 14개, 실제 저장 API 9개와 SW 갱신 시험을 통과했다. 실제 게임 세이브를 복원하고 오프라인으로 다시 열어 필드까지 확인했다(local/feedback/phase2-lifecycle/).
+
+1. 현재 환경에 KO_PATCH_PW가 없다(프로세스/사용자/시스템 범위 확인). 원래 암호 ZIP의 정상 비밀번호 시험은 미완료다. Claude가 시험 프로세스 환경변수에만 주입해 실행해 주세요. 비밀번호를 채팅·문서·명령 인수에 적지 않는다.
+2. `python tools/serve-phase2.py`로 빌드 서버를 띄우고 HARNESS_CDP_URL=http://127.0.0.1:9222, PHASE2_URL=http://127.0.0.1:8794/dbzrpg/, PHASE2_OUT=local/feedback/phase2-real-zip 환경에서 `node tools/harness-phase2.mjs --zips`를 실행한다. 생성 뒤 가상 A로 타이틀 애니메이션을 넘기고 시작한다. --local-patch 시험은 정상 암호 시험의 대체가 아니다.
+3. 실제 iPhone Safari/PWA, 메모리/공간 부족, 앱 종료 후 저장, 소리, 8BitDo를 검토한다. Chrome viewport와 주입 Gamepad API 시험만으로 실기기 성공을 주장하지 않는다.
+4. 시연 사이트는 Unlicense이나 제공 mkxp-z 소스는 GPL-2.0-or-later다. public/licenses/NOTICE.txt를 보고 실행기 종속성 전체 고지와 정확한 대응 소스 제공 방식을 배포 전에 검토한다.
+5. 추가 npm 패키지는 필요하지 않았다. 커밋·배포는 Claude가 한다. 기존 미추적 .claude/는 건드리지 않았다.

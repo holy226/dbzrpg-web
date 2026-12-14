@@ -1,0 +1,24 @@
+드래곤볼Z RPG 개인 오프라인 플레이어
+
+이 배포 폴더에는 게임 원본·한국어화 게임 데이터가 포함되지 않습니다.
+사용자가 선택한 게임 자료와 변환 결과는 기기 저장소에서만 처리합니다.
+
+Nostalgist 0.20.2: MIT. MIT-Nostalgist.txt
+fflate 0.8.4: MIT. MIT-fflate.txt
+coi-serviceworker 0.1.7: MIT. MIT-coi-serviceworker.txt
+서비스워커의 COOP/COEP 응답 처리 방식을 참고하여 통합했습니다.
+Galmuri11 v2.40.4: SIL OFL 1.1. OFL-Galmuri.txt
+https://github.com/quiple/galmuri
+
+시연 사이트: Unlicense. Unlicense-demo-site.txt
+https://github.com/white-axe/mkxp-z-libretro-emscripten
+
+주의: 시연 사이트의 Unlicense와 실행기 전체의 라이선스는 다릅니다.
+제공된 mkxp-z 소스 COPYING과 input-retro.cpp는 GPL-2.0-or-later를 명시합니다.
+mkxp-z 및 RetroArch를 포함한 제공 실행기의 재배포에는 해당 GPL과
+Ruby/SDL/FreeType 등 포함된 의존성의 고지를 함께 확인해야 합니다.
+GPL-2-mkxp-z.txt 동봉. 로컬 소스: local/runner-src/mkxp-z,
+시연 빌드 설정: local/runner-src/site. 실제 배포 전 Claude 검토 필요.
+실행기 원본: local/runner/aeth/mkxp-z_libretro.js 및 .wasm.
+
+프로젝트 자체 패치는 AGENTS.md에 따라 관리합니다.

@@ -57,3 +57,19 @@
 - 증거 요약 local/logs/phase1-browser-verification.json, phase1-build.json, phase1-verification.json, phase1-tests.txt. 재현 입력 tools/steps-phase1-field.json.
 - 대화식 하네스 종료 대기를 보완하고 별도 harness-cleanup-check 시험은 종료 코드 0을 확인했다. run11은 요약 작성 뒤 남은 자신의 Node 프로세스만 정리했다.
 - REPORT-phase1.md와 REQUESTS.md를 최신 완료 상태로 갱신했다. 저장/소리/iPhone/PWA/전투 전체는 미검증이며 다음 단계는 시작하지 않는다. 커밋은 Claude가 한다.
+
+
+## phase2 — PWA 구현 및 브라우저 검증, 정상 암호 ZIP 시험 대기
+
+- tasks/phase2.md와 phase1 보고서/feedback을 읽고 app/에 Vite + TypeScript PWA를 구현했다. Nostalgist 0.20.2와 제공 코어를 사용했다. 패키지 설치·게임 EXE/DLL 실행·커밋·배포는 하지 않았다.
+- Worker에서 ZIP/ZipCrypto/deflate/CRC, RGSSAD Scripts 추출, phase1 Marshal/패치를 JS로 처리한다. 원본 외부 리소스와 한글 archive/INI를 조합한다. 133MB archive는 OPFS 임시 파일로 스트리밍하고 출력은 1MiB 단위로 기록한다.
+- OPFS/IndexedDB 저장과 성공한 가져오기만 활성화하는 흐름, 터치 패드/표준 Gamepad API, 세이브 ZIP 내보내기/복원, 단일 COOP/COEP+오프라인 SW, 상대 경로 빌드와 아이콘/라이선스를 추가했다.
+- 단위 시험 15개와 기존 phase1 Python 시험 14개 통과. 실제 Chrome OPFS/IndexedDB 시험 9개, SW 업데이트 시험 통과. 증거: local/feedback/phase2/storage-tests.json, sw-update-tests.json.
+- 실제 원본 ZIP + 암호를 제거한 별도 시험 패치 ZIP으로 앱 안 묶음 생성을 시험했다. 첫 결과는 1248항목 CRC 통과, phase1과 게임 리소스/파일 이름 일치. 증거: local/feedback/phase2-converter/bundle-verification.json. 원래 암호 패치의 잘못된 암호 거부도 확인했다(import-password-error.json/.png). 정상 암호 시험을 대신하지 않는다.
+- 제공 mkxpz를 앱에서 넣고 390×844 터치 화면으로 타이틀→오프닝→필드→게임 메뉴→저장을 확인했다. 실제 Save1.rvdata와 WebSettings.ini 백업 CRC·SHA-256 확인. 증거: local/feedback/phase2-final/final-saved.png, save-backup-verification.json.
+- 새 실행에 백업을 복원하고 네트워크를 끈 채 다시 열어 저장 슬롯→줄거리→필드를 불러왔다. 재백업 파일 해시 일치. 최종 수명 주기 로그에 pageerror/Aborted/memory access 오류가 없다. 증거: local/feedback/phase2-lifecycle/offline-title-menu2.png, offline-field-settled.png, verification.json, browser-console.txt.
+- 코어의 C pause 호출 및 런타임 종료 문제를 JS 메인 루프 제어와 noExitRuntime으로 수정했다. WasmFS에 없는 syncfs 호출을 제거했다. 복원 뒤 이전 세이브 덮어쓰기, SW 업데이트 중 구 Worker 캐시 손실도 회귀 시험으로 수정했다. Worker 임시 파일 정리는 종료 알림 전에 마친다.
+- 대사 앞 물음표는 Map007 원문 U+FF1F(전각 물음표)였고 글꼴에도 있다. 정체불명 화자 표기를 보존했다. 증거: local/feedback/phase2/glyph-source.json.
+- 시연 사이트 Unlicense와 mkxp-z GPL-2.0-or-later를 구분해 고지했다. 배포 전 전체 실행기 종속성 고지/대응 소스 검토는 Claude에게 남겼다.
+- app/public/의 게임 파일 없음과 local/node_modules/dist git 제외를 확인했다. 기존 미추적 .claude/는 수정하지 않았다.
+- KO_PATCH_PW가 프로세스/사용자/시스템 환경에 없어 원래 암호 ZIP의 정상 비밀번호 전체 흐름은 미완료다. 실제 iPhone/8BitDo/브라우저 프로세스 재시작/강제 종료도 미확인이다. REQUESTS.md와 REPORT-phase2.md에 분리해 기록하고 이 단계에서 멈춘다.

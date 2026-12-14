@@ -1,0 +1,49 @@
+# 개인 오프라인 플레이어
+
+게임 원본과 한국어화 데이터는 포함하지 않는다. 파일은 브라우저 안에서만 변환하고 OPFS(불가하면 IndexedDB)에 저장한다. 암호는 보관하지 않는다.
+
+```powershell
+cd app
+npm.cmd run dev
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run build
+```
+
+설치된 패키지만 사용한다. Vite 개발 서버는 8792번이다. 빌드는 상대 경로를 사용하므로 `dist/`를 `/dbzrpg/` 같은 정적 사이트 하위 경로에 둘 수 있다. 로컬 검증은 저장소 루트에서 `python tools/serve-phase2.py`를 실행하고 `http://127.0.0.1:8794/dbzrpg/`를 연다. 배포는 하지 않는다.
+
+실행기는 제공 파일을 `public/runner/`에 복사했다. 교체할 때는 로컬 실행기의 JS/WASM을 함께 복사하고 라이선스 고지도 검토해야 한다. 단일 서비스워커가 COOP/COEP와 빌드 앱 전체 캐시를 담당한다. 새 버전은 기존 앱 창을 모두 닫은 뒤 활성화된다. 게임과 세이브는 서비스워커 캐시와 분리된다.
+
+실제 아이폰에서는 Safari로 열고 오프라인 준비 완료를 기다린 뒤 공유 → 홈 화면에 추가를 누른다. 게임 시작은 소리를 위한 터치가 필요하다. 소리가 잠기면 소리 켜기나 가상 패드를 다시 누른다. 홈 화면 아이콘 제거·사이트 데이터 삭제까지 데이터 보존을 보장하지 않으므로 세이브 ZIP을 별도로 보관한다.
+
+## 입력 대응
+
+코어 `src/input/input-retro.cpp`의 실제 RGSS 대응을 기준으로 했다. 8BitDo는 Gamepad API `mapping=standard` 모드로 연결한다. 아래의 물리 버튼 번호는 글자 인쇄가 아닌 표준 위치다. 비표준 모드는 추측해 매핑하지 않고 안내를 표시한다.
+
+| 가상 패드 | RGSS2 | RetroPad | 키보드 | 표준 Gamepad API |
+|---|---|---|---|---|
+| A 결정 | C | A | z | 0 (아래쪽) |
+| B 취소 | B | B | x | 1 (오른쪽) |
+| C 고속/정렬 | A | X | Shift | 3 (위쪽) |
+| X 메뉴 | X | Y | a | 2 (왼쪽) |
+| Y | Y | L3 | s | 10 |
+| Z | Z | R3 | d | 11 |
+| L | L | L | q | 4 |
+| R | R | R | w | 5 |
+| 시작 | Alt | Start | Alt | 9 |
+| 십자 | 방향 | 방향 | 방향키 | 12–15, 왼쪽 스틱 축 0/1 |
+| 물리 L2/R2 | Ctrl/Shift | L2/R2 | Ctrl/오른쪽 Shift | 6/7 |
+
+기본 RetroArch 물리 패드 바인딩은 비우고 앱의 Gamepad API 경로로 통일했다. 가상 패드와 물리 패드는 입력원별로 합쳐 마지막 입력원이 해제할 때 키를 뗀다. 빠른 탭은 최소 80ms를 전달하고 포커스 상실 때 해제한다.
+
+## 구현과 시험
+
+- `archive.ts`: 중앙 디렉터리, UTF-8/Shift_JIS 경로, Unicode Path 확장, ZipCrypto, deflate/CRC, RGSSAD, ZIP_STORED 조각 출력.
+- `bundle.ts`: phase1의 4개 DLL 스크립트 교체, Main 앞 글꼴 패치, 2개 preload, 저장 식별자 유지.
+- `import.worker.ts`: 133MB 패치 archive는 OPFS 임시 파일로 스트리밍 해제한다. 출력은 1MiB 단위로 쓰고 마지막에 활성 게임을 교체한다.
+- `storage.ts`: 게임 임시 기록/교체, OPFS/IndexedDB, 세이브 백업 경로 제한.
+- `runner.ts`: 시연 설정, OPFS 마운트, WasmFS 저장, 복원 중 이전 세이브 덮어쓰기 방지.
+- `tools/test-phase2-storage.mjs`, `tools/test-phase2-sw.mjs`: 실제 Chrome 저장과 서비스워커 갱신 시험.
+- `tools/harness-phase2.mjs`: 390×844 터치, 실제 파일 선택, 게임/오프라인 시험. `--zips`는 `KO_PATCH_PW` 환경변수만 사용한다. `--local-patch`는 암호가 없는 별도 시험 ZIP으로 변환 로직을 검증하며 원래 암호 ZIP 시험을 대체하지 않는다.
+
+ZIP64/분할 ZIP/AES 암호 ZIP은 지원하지 않는다. 제공된 패치 ZIP은 ZipCrypto+deflate 형식이다. 게임자료를 `public/`나 `dist/`에 복사하지 않는다. 라이선스는 `public/licenses/NOTICE.txt`를 참고한다.
