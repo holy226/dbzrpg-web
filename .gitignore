@@ -1,0 +1,11 @@
+# 로컬 게임 자료 및 실행 증거
+/local/
+/node_modules/
+# 도구 체인 및 대용량 빌드 산출물
+/emsdk/
+/build/
+/dist/
+/.cache/
+/.superpowers/
+__pycache__/
+*.pyc
