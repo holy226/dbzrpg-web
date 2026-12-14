@@ -37,3 +37,10 @@ zlib inflate/deflate, 마지막 ZIP_STORED 쓰기를 동일하게 구현한다. 
 코어 시작 패치도 별칭·크기·bold/italic의 실제 draw_text를 검사하며, 브라우저 결과는 별도로 받아야 한다.
 
 인코딩 보완: patches/encoding.rb는 Web/encoding.rb로 묶어 preload로 실행한다. Ruby 1.8 구문 호환을 유지하면서 Marshal.load/restore의 유효한 UTF-8 문자열 태그를 보정한다. 실제 게임 시험은 별도로 필요하다.
+
+최근 호환 보완:
+
+- encoding.rb는 Marshal 데이터와 $RGSS_SCRIPTS의 평가 소스 태그를 모두 UTF-8로 맞춘다. 소스 바이트/줄 번호는 바꾸지 않는다. 데이터 객체를 다시 바꾸는 것만으로는 바이너리 리터럴 충돌을 해결할 수 없다.
+- legacy_numeric.rb는 Numeric의 prec_i/prec_f를 to_i/to_f로 복원한다. 게임의 이동 후 조우 계산과 다른 숫자 변환 호출을 공통 처리한다.
+- tools/harness.mjs는 HARNESS_CDP_URL이 있으면 시험 전용 Chrome에 연결한다. HARNESS_INTERACTIVE=1을 TTY 세션에서 사용하면 초기 steps 실행 후 줄마다 JSON 동작/동작 배열을 입력할 수 있다. quit으로 마친다. 입력은 console.txt의 step 레코드로 저장된다.
+- 각 시험은 별도 브라우저 컨텍스트를 사용하고 끝나면 그 컨텍스트를 닫는다. 연결 대상은 시험 전용 브라우저여야 한다.

@@ -218,7 +218,9 @@ def font_substitutions():
 
 
 def encoding_preload():
-    return ['Web/encoding.rb'], {'Web/encoding.rb': ROOT / 'patches/encoding.rb'}
+    return ['Web/encoding.rb', 'Web/legacy_numeric.rb'], {
+        'Web/encoding.rb': ROOT / 'patches/encoding.rb',
+        'Web/legacy_numeric.rb': ROOT / 'patches/legacy_numeric.rb'}
 
 
 def build_bundle(game, kopatch, output):

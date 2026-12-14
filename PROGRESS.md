@@ -44,3 +44,16 @@
 - 묶음 441,420,959바이트, SHA-256 14b228ed029d34185a0d09bc76192eb7388670de03e99b003d7b836d03919db6. 오프라인 14개 시험 및 ZIP/원본 보존 검사 통과.
 - 직접 브라우저 시험은 Chrome spawn EPERM 및 자동 승인 검토 차단으로 시작하지 못했다. local/logs/run6-harness-error.txt가 증거다. run6의 빈 콘솔은 실행 증거가 아니다.
 - 하네스의 선택적 전용 CDP 연결 옵션을 추가했다. 새 로그 또는 연결 가능한 시험 환경을 요청했다. 새 패치 런타임과 필드 이동은 아직 미확인이다.
+
+## phase1 — CDP 직접 시험 및 필드 이동 검증 완료
+
+- run6.txt를 읽고 제공된 CDP Chrome(127.0.0.1:9222)에 직접 연결했다. 이전 실행 차단은 해소됐다.
+- run7 진단에서 include? 수신자는 UTF-8, 리터럴 인수는 ASCII-8BIT이며 바이트가 같음을 확인했다. load_data 우회 문제가 아니었다. 코어의 풀린 소스가 바이너리 태그로 eval되는 경로를 확인했다.
+- encoding.rb preload에서 $RGSS_SCRIPTS의 평가 소스를 UTF-8로 지정했다. 소스 바이트와 줄 번호, Ruby 1.8 구문 호환은 유지했다. Marshal 보정도 유지했다. 임시 include? 진단 래퍼는 제거했다.
+- run8에서 타이틀/오프닝을 통과했다. run10은 필드에 도착했지만 이동 확정 후 Field_Main:649의 prec_i 누락으로 종료됐다.
+- legacy_numeric.rb로 Numeric#prec_i/prec_f를 복원했다. 소스 텍스트 기준 관련 표기 393건(주석 포함)을 개별 치환하지 않고 공통 처리한다.
+- 최종 run11에서 타이틀 → 게임스타트 → 오프닝 → 필드 목적지 선택 → 캐릭터 이동 확정을 직접 확인했다. 이동 후 추가 10초 대기까지 Ruby 예외/msgbox/terminating 0건, summary ended=false. 증거 local/feedback/run11/a01.png, a07.png, field-before.png, field-after-move.png, field-final.png 및 console.txt.
+- 최종 묶음 441,422,259바이트, SHA-256 46dfe805c366c7bfa1ccdca0b0c9576e7bbc67802e6e3cc7ac8a321e7d8e27c9. ZIP 1,248항목. 원본 보호 해시와 170개 미교체 스크립트 보존 검증, 전체 Python 시험 14개 통과.
+- 증거 요약 local/logs/phase1-browser-verification.json, phase1-build.json, phase1-verification.json, phase1-tests.txt. 재현 입력 tools/steps-phase1-field.json.
+- 대화식 하네스 종료 대기를 보완하고 별도 harness-cleanup-check 시험은 종료 코드 0을 확인했다. run11은 요약 작성 뒤 남은 자신의 Node 프로세스만 정리했다.
+- REPORT-phase1.md와 REQUESTS.md를 최신 완료 상태로 갱신했다. 저장/소리/iPhone/PWA/전투 전체는 미검증이며 다음 단계는 시작하지 않는다. 커밋은 Claude가 한다.

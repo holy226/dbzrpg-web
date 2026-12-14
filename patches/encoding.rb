@@ -1,4 +1,4 @@
-﻿# encoding: UTF-8
+# encoding: UTF-8
 # Ruby 1.8 호환 모드가 건너뛰는 코어의 Marshal UTF-8 보정을 복원한다.
 # preload는 구문 변환 없이 실행되어 이 코드 자체는 현대 Ruby로 동작한다.
 module WebTextEncoding
@@ -42,3 +42,18 @@ seen_utf8 = false
 Marshal.restore(Marshal.dump(text.b), proc { |value| seen_utf8 = value.encoding == Encoding::UTF_8 if value.is_a?(String); value })
 raise "Marshal callback failed" unless seen_utf8
 puts "[web-patch] Marshal UTF-8 normalization ready (references/binary/callback passed)"
+
+# 코어는 먼저 소스를 풀고 preload 뒤에 slot 3을 eval한다.
+# 원래 ASCII-8BIT 소스를 eval하면 일본어/한글 리터럴도 바이너리가 된다.
+# 소스 바이트와 줄 번호는 바꾸지 않고 평가 인코딩만 명시한다.
+source_count = 0
+if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
+  $RGSS_SCRIPTS.each do |entry|
+    next unless entry.is_a?(Array) && entry[3].is_a?(String)
+    source = entry[3].dup.force_encoding(Encoding::UTF_8)
+    raise "Invalid UTF-8 game script" unless source.valid_encoding?
+    entry[3] = source
+    source_count += 1
+  end
+end
+puts "[web-patch] UTF-8 eval sources ready: #{source_count}"

@@ -48,7 +48,7 @@ def main():
     result = {'tests_exit_code': tests.returncode, 'tests': unittest.defaultTestLoader.discover(str(b.ROOT / 'tools'), pattern='test_*.py').countTestCases(), 'bundle_sha256': manifest['sha256'],
               'bytes': path.stat().st_size, 'zip_crc': 'passed', 'native_executables_in_zip': 0,
               'all_protected_hashes_unchanged': True, 'scripts': 175, 'patch_sources_match': True,
-              'runtime_verified': False, 'browser_used': False, 'git_used': False}
+              'scope': 'offline_bundle_checks', 'browser_evidence': 'separate harness logs and screenshots'}
     (b.ROOT / 'local/logs/phase1-verification.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
     print(json.dumps(result, indent=2))
 
