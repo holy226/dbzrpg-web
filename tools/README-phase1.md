@@ -1,6 +1,6 @@
-﻿# phase1 도구
+# phase1 도구
 
-프로젝트 루트에서 Python 3.11 이상으로 실행한다. 외부 Python 패키지는 필요 없다.
+프로젝트 루트에서 Python 3.11 이상으로 실행한다. 묶음 생성에는 외부 Python 패키지가 필요 없다. 전체 검증의 글꼴 회귀 시험은 Pillow가 필요하다(현재 환경에는 이미 설치되어 있다). 인터넷 설치가 필요하면 Claude에게 요청한다.
 
 ```powershell
 python tools/phase1_build.py
@@ -31,3 +31,7 @@ python tools/phase1_verify.py
 zlib inflate/deflate, 마지막 ZIP_STORED 쓰기를 동일하게 구현한다. Marshal을 JSON으로 바꾸거나
 원본 코드에 정규식 치환을 하지 않는다. 패치 원문은 UTF-8 정적 자원으로 제공한다.
 현재 도구는 폴더 입력을 받는다. iPhone의 원본 ZIP 선택·암호가 있는 한글 패치 해제는 별도 단계다.
+
+2회차 보완: 글꼴 대체 대상은 SFNT 별칭이 아닌 FreeType family `Galmuri11`이다.
+`test_phase1_font.py`는 Pillow/FreeType으로 실제 family와 크기별 래스터 생성을 검사한다.
+코어 시작 패치도 별칭·크기·bold/italic의 실제 draw_text를 검사하며, 브라우저 결과는 별도로 받아야 한다.

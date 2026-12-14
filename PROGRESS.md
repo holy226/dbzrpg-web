@@ -27,3 +27,13 @@
 - 초기 임시 폴더 시험은 접근 제한으로 실패했고 접근 가능한 고정 local/work-phase1 경로로 수정한 뒤 통과했다.
 - REQUESTS.md에 게임 캐시 갱신, 브라우저 타이틀/첫 대사/조작/저장/음악 시험, Ruby 문법 검사, 글꼴 출처와 git 검토를 요청했다.
 - REPORT-phase1.md 작성 후 멈춘다. phase1 플레이 목표 달성은 아직 주장하지 않으며 다음 단계는 시작하지 않는다.
+
+### phase1 — 2회차 피드백 반영
+
+- local/feedback/run2.txt를 읽었다. 기존 INI/Bitmap/Font 존재 검사는 통과했지만 Sprite_Timer의 Arial 32 draw_text에서 failed to load font로 종료됐다. 실제 브라우저 결과는 Claude의 증거다.
+- 원인: 코어 fontPresent는 SFNT 별칭을 인정하지만 MKXPZ_RETRO getFont는 FreeType family의 regular/other 경로만 읽는다. Galmuri11 Regular에는 sfnt_regular만 있고 실제 family는 Galmuri11이므로 경로가 비었다. 앞선 패치의 별칭 선택이 잘못됐다.
+- default/fontSub를 Galmuri11로 수정하고 Galmuri11 Regular 및 Ume Gothic도 매핑해 같은 별칭 오류를 예방했다. 시작 시 실제 Bitmap.draw_text로 이름 4개/크기 7개/bold·italic 조합을 검사하도록 추가했다.
+- Pillow/FreeType 실제 family와 17/18/20/22/24/32px 래스터 생성을 확인했다. 증거 local/logs/phase1-run2-font-diagnosis.json. 코어 WASM 재시험은 아직 안 했다.
+- 회귀 시험에서 이전 기본 family 불일치 실패를 확인한 뒤 수정했고 전체 13개 시험 통과. 증거 local/logs/phase1-tests.txt.
+- 시험 묶음 재생성: 441,418,861바이트, SHA-256 e7389a3388c014a2bbc4119e2c22c363b2daa581140c791e9b289fb4c6e563f5. ZIP CRC/패치 일치/원본 보호 해시 통과. 증거 local/logs/phase1-build.json, phase1-verification.json.
+- REPORT-phase1.md 및 REQUESTS.md를 새 묶음/run3 절차로 갱신했다. 사용자 전달 커밋 7c33250은 git으로 조회하거나 변경하지 않았다. 인터넷/브라우저/git 사용 없이 이번 보완에서 멈춘다.

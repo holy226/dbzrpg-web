@@ -209,6 +209,14 @@ def validate_output(game, kopatch, output):
         raise ValueError('Output must not overwrite baseline bundles')
 
 
+def font_substitutions():
+    # libretro getFont? FreeType family? regular/other ??? ????.
+    aliases = ['UmePlus Gothic', 'Ume Gothic', 'Arial', '\uff2d\uff33 \u30b4\u30b7\u30c3\u30af',
+               'MS Gothic', 'VL Gothic', 'Verdana', 'PixelMplus12', '\u7f8e\u54b2\u30b4\u30b7\u30c3\u30af',
+               'Galmuri11 Regular']
+    return [name + '>Galmuri11' for name in aliases]
+
+
 def build_bundle(game, kopatch, output):
     game, kopatch, output = Path(game).resolve(), Path(kopatch).resolve(), Path(output).resolve()
     validate_output(game, kopatch, output)
@@ -245,8 +253,7 @@ def build_bundle(game, kopatch, output):
     add('Fonts/OFL-Galmuri.txt', ROOT / 'vendor/fonts/OFL-Galmuri.txt')
     config = {'rgssVersion': 2, 'syntaxTransform': 2, 'defScreenW': 640, 'defScreenH': 480,
               'windowTitle': 'DBZRPG-KO-Web-v1', 'fontKerning': False,
-              'fontSub': [name + '>Galmuri11 Regular' for name in
-                          ['UmePlus Gothic', 'Arial', 'ＭＳ ゴシック', 'MS Gothic', 'VL Gothic', 'Verdana', 'PixelMplus12', '美咲ゴシック']]}
+              'fontSub': font_substitutions()}
     add('mkxp.json', json.dumps(config, ensure_ascii=False, indent=2).encode('utf-8'))
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = output.with_suffix('.building.mkxpz')

@@ -1,10 +1,11 @@
-﻿"""생성 묶음을 게임 실행 없이 검증하고 증거 로그를 남긴다."""
+"""생성 묶음을 게임 실행 없이 검증하고 증거 로그를 남긴다."""
 import json
 from pathlib import Path
 import subprocess
 import sys
 import zipfile
 import zlib
+import unittest
 import phase1_build as b
 
 
@@ -30,6 +31,7 @@ def main():
         assert 'Scripts=Data/ScriptsWeb.rvdata' in ini
         config = json.loads(archive.read('mkxp.json'))
         assert config['syntaxTransform'] == 2 and config['rgssVersion'] == 2
+        assert config['fontSub'] == b.font_substitutions()
         font_target = (b.ROOT / 'vendor/fonts/Galmuri11.ttf').read_bytes()
         assert archive.read('Fonts/Galmuri11.ttf') == font_target
         scripts = b.marshal_load(archive.read('Data/ScriptsWeb.rvdata'))
@@ -39,7 +41,7 @@ def main():
             assert source == (b.ROOT / 'patches' / patch).read_text(encoding='utf-8-sig').encode('utf-8')
             assert b'Win32API' not in source
         assert zlib.decompress(scripts[172][2]) == (b.ROOT / 'patches/font.rb').read_text(encoding='utf-8-sig').encode('utf-8')
-    result = {'tests_exit_code': tests.returncode, 'tests': 10, 'bundle_sha256': manifest['sha256'],
+    result = {'tests_exit_code': tests.returncode, 'tests': unittest.defaultTestLoader.discover(str(b.ROOT / 'tools'), pattern='test_*.py').countTestCases(), 'bundle_sha256': manifest['sha256'],
               'bytes': path.stat().st_size, 'zip_crc': 'passed', 'native_executables_in_zip': 0,
               'all_protected_hashes_unchanged': True, 'scripts': 175, 'patch_sources_match': True,
               'runtime_verified': False, 'browser_used': False, 'git_used': False}
