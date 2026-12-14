@@ -32,6 +32,10 @@ def main():
         config = json.loads(archive.read('mkxp.json'))
         assert config['syntaxTransform'] == 2 and config['rgssVersion'] == 2
         assert config['fontSub'] == b.font_substitutions()
+        preload_names, preload_files = b.encoding_preload()
+        assert config['preloadScript'] == preload_names
+        for name, source in preload_files.items():
+            assert archive.read(name) == source.read_text(encoding='utf-8-sig').encode('utf-8')
         font_target = (b.ROOT / 'vendor/fonts/Galmuri11.ttf').read_bytes()
         assert archive.read('Fonts/Galmuri11.ttf') == font_target
         scripts = b.marshal_load(archive.read('Data/ScriptsWeb.rvdata'))

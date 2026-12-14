@@ -217,6 +217,10 @@ def font_substitutions():
     return [name + '>Galmuri11' for name in aliases]
 
 
+def encoding_preload():
+    return ['Web/encoding.rb'], {'Web/encoding.rb': ROOT / 'patches/encoding.rb'}
+
+
 def build_bundle(game, kopatch, output):
     game, kopatch, output = Path(game).resolve(), Path(kopatch).resolve(), Path(output).resolve()
     validate_output(game, kopatch, output)
@@ -251,7 +255,10 @@ def build_bundle(game, kopatch, output):
     add('Data/ScriptsWeb.rvdata', patched)
     add('Fonts/Galmuri11.ttf', ROOT / 'vendor/fonts/Galmuri11.ttf')
     add('Fonts/OFL-Galmuri.txt', ROOT / 'vendor/fonts/OFL-Galmuri.txt')
-    config = {'rgssVersion': 2, 'syntaxTransform': 2, 'defScreenW': 640, 'defScreenH': 480,
+    preload_names, preload_files = encoding_preload()
+    for name, source in preload_files.items():
+        add(name, source.read_text(encoding='utf-8-sig').encode('utf-8'))
+    config = {'preloadScript': preload_names, 'rgssVersion': 2, 'syntaxTransform': 2, 'defScreenW': 640, 'defScreenH': 480,
               'windowTitle': 'DBZRPG-KO-Web-v1', 'fontKerning': False,
               'fontSub': font_substitutions()}
     add('mkxp.json', json.dumps(config, ensure_ascii=False, indent=2).encode('utf-8'))

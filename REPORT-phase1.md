@@ -1,5 +1,19 @@
 # phase1 보고서 — 웹 패치 및 시험 묶음
 
+## 최신 보완: 5회차 인코딩 오류 (이 절이 아래 과거 기록보다 우선)
+
+- Claude의 run3/t45.png에서 한글 타이틀 표시를 확인했다는 피드백을 받았다. run5.txt의 다음 오류는 148번 62행 include?의 UTF-8/ASCII-8BIT 충돌이다. 결정은 z, 취소는 x다.
+- 코어 binding-sandbox/sandbox.h:97 및 binding-sandbox.cpp:1008을 확인했다. Ruby 1.8 구문 호환 모드에서는 코어의 Marshal UTF-8 보정을 건너뛴다. 같은 파일 407행 이후 load_data도 Marshal.load를 호출한다.
+- patches/encoding.rb를 Web/encoding.rb로 묶고 preloadScript로 먼저 실행하도록 했다. 기존 Marshal.load 콜백을 감싸 유효한 UTF-8 바이트열인 ASCII-8BIT 문자열만 태그를 바꾼다. 바이트 자체와 잘못된 UTF-8 바이너리는 보존한다. Marshal.restore도 같은 경로를 사용하며 기존 사용자 콜백을 유지한다.
+- 시작 검사에 한글/일본어 include?, 공유·순환 참조, 바이너리 바이트, restore 콜백 보존을 넣었다. 이 새 Ruby 검사의 코어 실행은 아직 미확인이다. 파일 읽기와 String 연산 전체를 무조건 덮어쓰거나 CP949/SJIS를 추정 변환하지 않는다.
+- 최신 묶음은 local/runner/aeth/aetherion.mkxpz, 441,420,959바이트, SHA-256 14b228ed029d34185a0d09bc76192eb7388670de03e99b003d7b836d03919db6, ZIP 1,247항목이다. 175개 스크립트와 새 preload 파일을 포함한다.
+- Python 시험 14개와 ZIP CRC/패치 일치/원본 보호 해시 검사가 통과했다. 증거: local/logs/phase1-build.json, phase1-tests.txt, phase1-verification.json.
+- 요청된 하네스를 직접 실행했으나 Chrome 시작이 spawn EPERM으로 실패했다. 증거: local/logs/run6-harness-error.txt. run6/console.txt는 빈 파일이므로 게임 실행 증거가 아니다.
+- 별도 Chrome 실행에서는 PID만 반환되고 CDP 연결 시 ECONNREFUSED였으며 프로세스가 남지 않았다. 후속 실행은 자동 승인 검토가 blocked by policy로 거부했다. 브라우저 도구도 browser access host unavailable, browsers=[]를 반환했다. 사용자 보안 승인창은 조작하지 않았다.
+- tools/harness.mjs에 선택적 HARNESS_CDP_URL 연결을 추가했다. 기본 launch 동작은 유지한다. 전용 시험 Chrome만 연결해야 하며 종료 때 browser.close를 호출한다.
+- 비동기 질문으로 Claude 측 하네스 실행 또는 접근 가능한 전용 CDP 주소를 요청했다. 타이틀 → 처음부터 → 오프닝 → 필드 이동 목표는 아직 미달성이다. 새 패치의 실제 해결 여부와 다음 예외를 확인하려면 실행 환경 또는 새 로그가 필요하다.
+
+
 2026-12-15. 요청된 오프라인 작업을 수행하고 이 단계에서 멈춘다. **PC 브라우저에서 플레이 가능하다는 목표는 아직 검증되지 않았다.** 브라우저·루비 실행 검증은 Claude에게 `REQUESTS.md`로 인계한다.
 
 ## 2회차 시험 후 보완 — 글꼴 로드 경로 오류

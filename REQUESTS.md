@@ -1,5 +1,25 @@
 ﻿# Claude 수행 요청 — phase1 3회차 시험
 
+## 현재 요청: 인코딩 패치 시험의 실행 차단 해제
+
+최신 묶음: local/runner/aeth/aetherion.mkxpz, 441420959바이트.
+SHA-256: 14b228ed029d34185a0d09bc76192eb7388670de03e99b003d7b836d03919db6.
+아래 과거 글꼴 시험의 묶음 크기/해시보다 이 값이 우선한다.
+
+Codex가 하네스를 직접 실행했지만 Chrome spawn EPERM으로 시작하지 못했다. 별도 Chrome 연결은 ECONNREFUSED였고 후속 실행도 자동 승인 검토가 blocked by policy로 거부했다. local/logs/run6-harness-error.txt 참고. run6/console.txt는 빈 파일이며 게임 실행 성공 증거가 아니다.
+
+Claude 환경에서 `node tools/harness.mjs run6 local/feedback/steps-start.json`을 실행해 결과를 넣거나, Codex가 연결할 수 있는 전용 headless Chrome CDP 주소를 제공해 달라. 하네스는 HARNESS_CDP_URL 환경변수가 있으면 해당 브라우저에 연결하고 없으면 기존 방식으로 launch한다. 연결 대상은 종료해도 되는 시험 전용 Chrome이어야 한다. 일반 사용 브라우저에는 연결하지 않는다.
+
+새 시작 로그 `[web-patch] Marshal UTF-8 normalization ready (references/binary/callback passed)`가 있어야 한다. 없으면 이전 캐시 또는 preload 실패를 의심한다. 결정은 z, 취소는 x이며 모든 예외 스택과 스크린숏을 남긴다. 목표는 타이틀 → 처음부터 → 오프닝 → 필드 이동이다.
+
+새 patches/encoding.rb는 Ruby 1.8 호환 모드에서 비활성화된 코어 Marshal 문자열 보정을 preload로 복원한다. load_data도 같은 경로를 쓴다. 유효한 UTF-8 바이트열의 ASCII-8BIT 문자열만 태그를 바꾸며 바이트·공유 참조·바이너리·사용자 콜백을 보존한다. 자체 시작 검사도 포함했다. 오프라인 시험은 14개 통과했지만 실제 Ruby/WASM 실행은 미검증이다.
+
+새 변경에는 patches/encoding.rb, tools/test_phase1.py, tools/harness.mjs 및 생성/검증 도구 수정이 포함된다. 커밋은 Claude가 한다.
+
+---
+
+## 과거 요청 — 3회차 글꼴 시험
+
 2회차 결과 `local/feedback/run2.txt`를 읽고 글꼴 로드 경로를 수정했다.
 기존 커밋 7c33250 이후의 수정이며 Codex는 인터넷·브라우저·git을 실행하지 않았다.
 

@@ -12,7 +12,10 @@ mkdirSync(out, { recursive: true });
 const log = `${out}/console.txt`;
 writeFileSync(log, '');
 
-const browser = await chromium.launch({
+// Node spawn이 제한된 환경에서는 별도로 띄운 전용 Chrome에 연결한다.
+const browser = process.env.HARNESS_CDP_URL
+  ? await chromium.connectOverCDP(process.env.HARNESS_CDP_URL)
+  : await chromium.launch({
   executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   headless: true,
   args: ['--autoplay-policy=no-user-gesture-required', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],

@@ -35,3 +35,5 @@ zlib inflate/deflate, 마지막 ZIP_STORED 쓰기를 동일하게 구현한다. 
 2회차 보완: 글꼴 대체 대상은 SFNT 별칭이 아닌 FreeType family `Galmuri11`이다.
 `test_phase1_font.py`는 Pillow/FreeType으로 실제 family와 크기별 래스터 생성을 검사한다.
 코어 시작 패치도 별칭·크기·bold/italic의 실제 draw_text를 검사하며, 브라우저 결과는 별도로 받아야 한다.
+
+인코딩 보완: patches/encoding.rb는 Web/encoding.rb로 묶어 preload로 실행한다. Ruby 1.8 구문 호환을 유지하면서 Marshal.load/restore의 유효한 UTF-8 문자열 태그를 보정한다. 실제 게임 시험은 별도로 필요하다.

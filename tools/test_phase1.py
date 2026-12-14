@@ -72,6 +72,12 @@ class FormatTests(unittest.TestCase):
         self.assertIn('Progress=7', result)
         self.assertIn('Title=\ud55c\uae00'.encode('cp949'), original)
 
+    def test_encoding_preload_is_packaged_before_game_scripts(self):
+        config, files = build.encoding_preload()
+        self.assertEqual(config, ['Web/encoding.rb'])
+        self.assertEqual(files['Web/encoding.rb'], build.ROOT / 'patches/encoding.rb')
+        self.assertIn(b'Encoding::UTF_8', files['Web/encoding.rb'].read_bytes())
+
     def test_script_layer_preserves_other_entries(self):
         scripts = [[i, b'untouched', zlib.compress(b'# test')] for i in range(174)]
         for i, (name, _) in build.REPLACEMENTS.items():

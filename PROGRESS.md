@@ -37,3 +37,10 @@
 - 회귀 시험에서 이전 기본 family 불일치 실패를 확인한 뒤 수정했고 전체 13개 시험 통과. 증거 local/logs/phase1-tests.txt.
 - 시험 묶음 재생성: 441,418,861바이트, SHA-256 e7389a3388c014a2bbc4119e2c22c363b2daa581140c791e9b289fb4c6e563f5. ZIP CRC/패치 일치/원본 보호 해시 통과. 증거 local/logs/phase1-build.json, phase1-verification.json.
 - REPORT-phase1.md 및 REQUESTS.md를 새 묶음/run3 절차로 갱신했다. 사용자 전달 커밋 7c33250은 git으로 조회하거나 변경하지 않았다. 인터넷/브라우저/git 사용 없이 이번 보완에서 멈춘다.
+
+## phase1 — 5회차 인코딩 보완
+
+- run5.txt와 코어를 조사해 Ruby 1.8 호환 모드의 Marshal 문자열 보정 생략을 확인했다. patches/encoding.rb preload로 load/restore를 공통 보정했다.
+- 묶음 441,420,959바이트, SHA-256 14b228ed029d34185a0d09bc76192eb7388670de03e99b003d7b836d03919db6. 오프라인 14개 시험 및 ZIP/원본 보존 검사 통과.
+- 직접 브라우저 시험은 Chrome spawn EPERM 및 자동 승인 검토 차단으로 시작하지 못했다. local/logs/run6-harness-error.txt가 증거다. run6의 빈 콘솔은 실행 증거가 아니다.
+- 하네스의 선택적 전용 CDP 연결 옵션을 추가했다. 새 로그 또는 연결 가능한 시험 환경을 요청했다. 새 패치 런타임과 필드 이동은 아직 미확인이다.
