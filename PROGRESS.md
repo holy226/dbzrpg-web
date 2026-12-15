@@ -292,3 +292,19 @@
 - 무음 공유 Chrome, 포트 8823에서 필드·상태 전후 및 확대 크롭, GC 후 필드 총 5장 확보. 24자 각각 표시·32×32 경계·Font 복원·투명도를 검사하고 dispose/Cache.clear/GC.start/시트 재읽기 24회 통과. 실제 세이브 해시 보존. local/feedback/qa2/assertions.json, result.json, compare-field.png, compare-status.png.
 - 앱 20파일 153시험, Python 24시험, typecheck/build, 실제 코어 판정기 통과. 초기 저장 공간 부족에 따른 대용량 자동 이전 보류와 하네스 실패 기록을 보존했다. 최종 게임 화면은 현재 패치가 들어 있는 로컬 시험 번들로 검증했으며 실제 대용량 자동 이전 성공을 주장하지 않는다.
 - 자기 시험 context와 서버를 종료했다. 게임 자료 Git 추적·배포물 0, diff 검사 통과. REPORT-qa2.md에 구현·원본 목록·증거·중간 실패·범위를 기록했다. 지휘자 검토용 미커밋 인계, 다음 단계는 진행하지 않는다.
+
+## 2026-12-16 — QA4 진행 중
+
+- `tasks/qa4.md`에 따라 포트 8825의 프로덕션 빌드와 공유 무음 Chrome 독립 context에서 27분 안정성 시험을 진행한다. 원본 번들은 읽기 전용으로 가져오고 실행 증거는 `local/feedback/qa4/`에 기록한다.
+- 앱 157시험, build/typecheck, 안정성 분석기 24시험 통과. 실행 번들의 preload 10개(누적 화면 패치 8개 포함) 내용 해시, Noto 고화질 2/2/2, 1280×960 캔버스를 대조했다(`active-bundle.json`, `bundle-checks.json`).
+- 필드 이동·실제 전투 공격·메뉴·카드 화면을 캡처했다. 최종 장시간 판정과 저장/불러오기 시험은 진행 중이다. 제품 패치와 DISPLAY_PROFILE은 변경하지 않았다.
+
+## 2026-12-16 — QA4 완료 및 인계
+
+- 현재 누적 패치 전체의 고화질 번들을 실제 게임으로 연속 1,628.616초 실행했다. 활성 관측 1,621.370초, 163표본, 156회 화면 변화이며 오류·정지 후보 0건이다. 기존 분석기의 20분 기준 외에 단일 실측·활성 25분 기준도 통과했다. 증거: `local/feedback/qa4/run2/analysis.json`, `long-run-checks.json`.
+- WASM 버퍼는 전체 장시간 구간에서 613.500MiB 유지. JS heap의 구간별 범위와 계측 한계는 `REPORT-qa4.md`에 기록했다. 원인 수정이 필요한 증가 추세·런타임 오류를 관측하지 않아 제품 코드·Ruby 패치·DISPLAY_PROFILE 변경은 없다.
+- 실제 전투 최소 3차례, 필드·메뉴·카드·능력치·줄거리·저장을 캡처했다. 고정 입력의 의도와 실제 화면을 구분하고 지도만 펼친 구간을 전투·플레이어 이동으로 세지 않았다. `contact-sheet.png`, `run2/actions.jsonl`, `control.jsonl`에 근거가 있다.
+- 실제 저장 2회와 새로고침 불러오기를 수행했다. 백업 ZIP 2개는 각 3파일 경로·크기·해시와 CRC 검사 통과. 두 번째 백업을 새 독립 context로 복원해 필드까지 실제 불러오고 세이브 해시 보존을 확인했다(`save-checks.json`, `backup-checks.json`, `restore-checks.json`, `restore/actual-field.png`).
+- 스카우터 표시 상태를 활성화한 별도 실제 코어 복사본에서 생성·표시·종료 6회와 1280×960 캡처·세이브 보존을 확인했다. 일반 플레이 전투·제품 객체 해제 검증과 분리한다. 초기 파일 대조의 불일치는 BOM·개행 차이였고 정규화본 재실행도 통과했다(`scouter/result.json`, `final-evidence-checks.json`).
+- 앱 21파일 157시험, Python 24시험, 분석기 24시험, build/typecheck 통과. 원본 해시 보존, 추적·배포 게임 자료 0, diff 검사 통과. 자기 시험 페이지와 8825 서버 종료, 공유 Chrome 유지 확인(`cleanup.json`). 기존 미추적 문서는 보존했다.
+- iPhone 실기 메모리 압박과 기존 재가져오기 정체 해결을 주장하지 않는다. 선택 항목인 숫자 간격·전각 라벨은 추가 변경하지 않았다. 한국어 `REPORT-qa4.md`로 미커밋 인계하며 다음 단계는 진행하지 않는다.
