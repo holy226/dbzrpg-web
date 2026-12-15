@@ -131,13 +131,19 @@ export class StoredZipWriter {
 }
 
 export async function extractRgssFile(blob: Blob, wanted: string) {
-  if (new TextDecoder('latin1').decode(await bytes(blob,0,8)) !== 'RGSSAD\0\x01') throw Error('RGSSAD v1 헤더 오류');
+  // 작은 경로·길이 읽기를 묶는다. 본문 전체는 메모리에 올리지 않는다.
+  let cached=new Uint8Array(0),cachedAt=-1;
+  const header=async(start:number,end:number)=>{
+    if(start<cachedAt||end>cachedAt+cached.length){cachedAt=start;cached=await bytes(blob,start,Math.min(blob.size,Math.max(end,start+65536)));}
+    return cached.subarray(start-cachedAt,end-cachedAt);
+  };
+  if (new TextDecoder('latin1').decode(await header(0,8)) !== 'RGSSAD\0\x01') throw Error('RGSSAD v1 헤더 오류');
   let key = 0xdeadcafe, pos = 8;
   const next = () => { key = (Math.imul(key,7)+3)>>>0; };
-  const word = async () => { if (pos+4>blob.size) throw Error('잘린 RGSSAD'); const n=u32(await bytes(blob,pos,pos+4)); pos+=4; return n; };
+  const word = async () => { if (pos+4>blob.size) throw Error('잘린 RGSSAD'); const n=u32(await header(pos,pos+4)); pos+=4; return n; };
   while (pos < blob.size) {
     const length = (await word() ^ key)>>>0; next(); if (length>65535 || pos+length>blob.size) throw Error('RGSSAD 경로 길이 오류');
-    const raw = await bytes(blob,pos,pos+length); pos+=length; for (let i=0;i<raw.length;i++) { raw[i] ^= key&255; next(); }
+    const raw = (await header(pos,pos+length)).slice(); pos+=length; for (let i=0;i<raw.length;i++) { raw[i] ^= key&255; next(); }
     let name: string; try { name = new TextDecoder('utf-8',{fatal:true}).decode(raw); } catch { name=new TextDecoder('shift_jis').decode(raw); }
     name=safePath(name); const size = (await word()^key)>>>0; next(); if (pos+size>blob.size) throw Error('잘린 RGSSAD 본문');
     if (name === wanted) {

@@ -9,6 +9,8 @@ import font from '../../patches/font.rb?raw';
 import encoding from '../../patches/encoding.rb?raw';
 import numeric from '../../patches/legacy_numeric.rb?raw';
 import {displayConfig,FONT_PATH,FONT_LICENSE_PATH,SHADOW_PATH,shadowPatch,type TextQuality} from './display-profile';
+import {HIRES_PATCH_PATH,hiresPatch} from './display-profile';
+import {writeHiresImages} from './hires-images';
 
 const patchSource=(s:string)=>strToU8(s.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'));
 export function patchedScripts(data:Uint8Array){
@@ -32,11 +34,13 @@ export async function buildBundle(original:Blob,patch:Blob,password:string,write
   // phase1과 동일하게 원본 외부 리소스만 사용하고 한국어 archive/INI를 덮는다.
   const resources=source.entries.map(e=>({e,name:e.name.replace(/^DragonBallZ_RPG_Ver1\.072\//,'')})).filter(({name})=>/^(Audio|Graphics|Fonts|Data)\//.test(name)&&!(/\.(exe|dll|ini|rb)$/i.test(name))&&name.toLowerCase()!=='data/scriptsweb.rvdata');
   for(const {e,name}of resources){safePath(name);progress(`리소스 변환 ${++count}/${resources.length} · ${name}`);const b=await source.read(e);await writer.add(name,new Blob([b as Uint8Array<ArrayBuffer>]));}
+  const imageSources=quality==='high'?await writeHiresImages({entries:resources.map(r=>({...r.e,name:r.name})),read:async e=>source.read(resources.find(r=>r.name===e.name)!.e)},archive,writer,progress):[];
   const extra:Record<string,Blob>={
     'Game.rgss2a':archive,'Game.ini':new Blob([webIni(iniBytes)]),'Data/ScriptsWeb.rvdata':new Blob([patched]),
     [FONT_PATH]:assets.font,[FONT_LICENSE_PATH]:assets.license,
     [SHADOW_PATH]:new Blob([shadowPatch(shadow)]),
-    'Web/encoding.rb':new Blob([patchSource(encoding)]),'Web/legacy_numeric.rb':new Blob([patchSource(numeric)]),'mkxp.json':new Blob([JSON.stringify(displayConfig(config,quality,shadow),null,2)])
+    [HIRES_PATCH_PATH]:new Blob([hiresPatch(quality==='high')]),
+    'Web/encoding.rb':new Blob([patchSource(encoding)]),'Web/legacy_numeric.rb':new Blob([patchSource(numeric)]),'mkxp.json':new Blob([JSON.stringify({...displayConfig(config,quality,shadow),webHiresSources:imageSources},null,2)])
   };
   for(const [name,b]of Object.entries(extra))await writer.add(name,b);await writer.close();progress('묶음 생성 완료');
 }

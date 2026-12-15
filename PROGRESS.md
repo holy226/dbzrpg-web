@@ -1,5 +1,15 @@
 # 진행 기록
 
+## lane-hires-images — 2026-12-15
+
+- 요청 3번을 우선하여 카드 5장·한자 5개 비교 사진을 생성했다. `local/feedback/lane-hires-images/compare-cards.png`, `compare-kanji.png`. 한국어 RGSSAD의 카드 시트가 기준이며 Scale2x를 선택했다.
+- 사용자 기기에서 네 시트 전체를 2배 PNG로 만들고 신규 ZIP/웹 번들/기존 번들 이전에 넣는 경로를 구현했다. 한국어 archive 우선, 헤더 64KiB 캐시, 별도 이미지 프로필, 누락 재생성, 기본 모드 치환 해제를 추가했다. DISPLAY_PROFILE은 유지한다. 통합 시 번들 이전 필요.
+- 실제 Chrome에서 512×28160 인물 시트를 포함한 PNG 네 개의 CRC·크기를 확인했다. 초기 연결로 필드 카드·한자 화면을 캡처했다(`game/field-after-summary.png`, `game/verification.json`). 세이브의 원본 SHA256 일치와 주요 게임 파일 크기/CRC 보존을 확인했다(`evidence.json`).
+- 검토에서 native hires 포인터 소유권 문제를 발견했고 중간 생성자 우회도 실제 GC 후 메모리 오류로 폐기했다. 최종 `hires_images.rb`는 blt/stretch_blt의 source와 영역만 바꾼다. 실제 WASM에서 네 시트 × 2회의 픽셀·dispose·GC 검사 통과 로그: `gc-source-blit-passed.txt`.
+- 최종 단위 시험 18파일136개·타입 검사·빌드 통과(`tests.txt`, `typecheck.txt`, `build.txt`). 실제 브라우저의 새 ZIP·기존 번들·한국어 archive 우선·PNG 픽셀 시험도 통과(`browser-generator.json`).
+- 막힘: 공유 CDP가 브라우저 전체 연결 시간초과, 전용 무음 Chrome은 spawn EPERM. 최종 게임 화면 재촬영·장기 안정성·마지막 disposed-source guard의 WASM 재검증·남은 시험 context 정리는 확정하지 못했다. 초기 캡처를 최종 코드의 검증으로 간주하지 않는다.
+- 한국어 `REPORT-lane-hires-images.md`에 완료·미완료·증거를 구분했다. 원본 EXE/DLL·설치·push·배포·커밋 없이 인계하고 다음 단계는 진행하지 않는다.
+
 ## phase0 — 2026-12-15
 
 - using-superpowers와 verification-before-completion 스킬을 적용했다.

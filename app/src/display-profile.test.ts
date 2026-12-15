@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {displayConfig,normalizeTextQuality,renderSize,readBundleTextQuality,normalizeTextShadow,SHADOW_PATH,shadowPatch} from './display-profile';
+import {displayConfig,normalizeTextQuality,renderSize,readBundleTextQuality,normalizeTextShadow,SHADOW_PATH,shadowPatch,HIRES_PATCH_PATH,hiresPatch} from './display-profile';
 import {StoredZipWriter} from './archive';
 
 it('기본 고화질은 Noto 직접 별칭과 H2를 사용한다',()=>{
@@ -27,8 +27,9 @@ it('그림자는 기본 끔이며 두 품질 모두 기존 preload 뒤에 정책
   expect(normalizeTextShadow(undefined)).toBe(false);expect(normalizeTextShadow('true')).toBe(false);expect(normalizeTextShadow(true)).toBe(true);
   for(const quality of ['high','basic'] as const){
     const off=displayConfig({preloadScript:['keep.rb',SHADOW_PATH,SHADOW_PATH]},quality);
-    expect(off.webTextShadow).toBe(false);expect(off.preloadScript).toEqual(['keep.rb',SHADOW_PATH]);
+    expect(off.webTextShadow).toBe(false);expect(off.preloadScript).toEqual(['keep.rb',SHADOW_PATH,HIRES_PATCH_PATH]);
     expect(displayConfig(off,quality,true).webTextShadow).toBe(true);
   }
   expect(shadowPatch(false)).toContain('ENABLED = false');expect(shadowPatch(true)).toContain('ENABLED = true');
+  expect(hiresPatch(false)).toContain('ENABLED = false');expect(hiresPatch(true)).toContain('ENABLED = true');
 });

@@ -1,5 +1,9 @@
 import {ZipReader} from './archive';
 import shadowSource from '../../patches/text_shadow.rb?raw';
+import hiresSource from '../../patches/hires_images.rb?raw';
+import {IMAGE_PROFILE} from './hires-images';
+export const HIRES_PATCH_PATH='Web/hires_images.rb';
+export const hiresPatch=(enabled:boolean)=>hiresSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace('ENABLED = true','ENABLED = '+String(enabled));
 export type TextQuality='high'|'basic';
 export const TEXT_QUALITY_KEY='text-quality';
 export const TEXT_SHADOW_KEY='text-shadow';
@@ -30,7 +34,8 @@ export function displayConfig(original:Record<string,unknown>,quality:TextQualit
   const preloads=Array.isArray(original.preloadScript)?original.preloadScript.filter((s):s is string=>typeof s==='string'):typeof original.preloadScript==='string'?[original.preloadScript]:[];
   return {...original,enableHires:quality==='high',framebufferScalingFactor:scale,textureScalingFactor:scale,atlasScalingFactor:scale,
     fontSub:[...new Set([...existing,...fontAliases])].filter(n=>n&&n!==FONT_FAMILY).map(n=>n+'>'+FONT_FAMILY),
-    preloadScript:[...preloads.filter(s=>s!==SHADOW_PATH),SHADOW_PATH],
+    preloadScript:[...preloads.filter(s=>s!==SHADOW_PATH&&s!==HIRES_PATCH_PATH),SHADOW_PATH,HIRES_PATCH_PATH],
+    webImageProfile:IMAGE_PROFILE,
     webDisplayProfile:DISPLAY_PROFILE,webTextQuality:quality,webTextShadow:shadow};
 }
 export interface FontAssets {font:Blob;license:Blob}
