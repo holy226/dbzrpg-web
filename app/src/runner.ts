@@ -56,7 +56,7 @@ export class GameRunner {
     this.scheduleFlush();
     }catch(e){diagnostics.fail(e);throw e;}
   }
-  input(button:string,down:boolean){if(!this.instance)return;(down?this.instance.pressDown:this.instance.pressUp).call(this.instance,button);}
+  input(button:string,down:boolean){if(!this.instance)return;if(down)void this.unlockAudio();(down?this.instance.pressDown:this.instance.pressUp).call(this.instance,button);}
   async unlockAudio(){if(typeof window!=='undefined')await wakeAudio();}
   // 이 코어의 C 명령 직접 호출은 스레드 경계를 깨므로 JS 메인 루프를 멈춘다.
   pause(){diagnostics.performance.pause();clearInterval(this.timer);(this.instance?.getEmscripten().Module as any)?.pauseMainLoop?.();}

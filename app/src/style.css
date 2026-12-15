@@ -28,3 +28,6 @@ body:not(.playing){padding-top:calc(env(safe-area-inset-top) + 44px)}
 
 #text-quality,#text-shadow{font:inherit;padding:10px;border-radius:8px;background:#091620;color:#fff;border:1px solid #496177;min-height:44px;width:100%}
 #overlay{overflow-y:auto}
+/* 복귀 후에도 멈춘 소리를 화면 위쪽의 작은 탭으로 재개한다. */
+#audio-recovery{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:30;width:max-content;max-width:calc(100% - 24px)}
+#audio-retry{font-size:12px;min-height:36px;padding:6px 12px;background:#263f54;border-color:#edb65f;box-shadow:0 2px 10px #0008}

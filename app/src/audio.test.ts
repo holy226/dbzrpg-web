@@ -65,3 +65,32 @@ it('숨겨진 동안과 첫 사용자 활성화 전에는 자동 재개하지 �
   const {trackAudio,wakeAudio}=await import('./audio');trackAudio();const a=new host.AudioContext();host.dispatchEvent(new Event('focus'));await settle();expect(a.attempts).toBe(0);
   await wakeAudio();a.state='suspended';doc.hidden=true;doc.dispatchEvent(new Event('visibilitychange'));host.dispatchEvent(new Event('focus'));await settle();expect(a.attempts).toBe(1);
 });
+
+it('키 입력 capture에서 복귀 뒤 모든 컨텍스트를 다시 재개한다',async()=>{
+  const {trackAudio,wakeAudio}=await import('./audio');trackAudio();const a=new host.AudioContext(),b=new host.webkitAudioContext!();await wakeAudio();
+  a.state='interrupted';b.state='suspended';doc.dispatchEvent(new Event('keydown'));await settle();expect([a.state,b.state]).toEqual(['running','running']);
+});
+it('페이지가 보이는 중 interrupted 상태 변경도 복구하고 pagehide 동안은 기다린다',async()=>{
+  const {trackAudio,wakeAudio}=await import('./audio');trackAudio();const a=new host.AudioContext();await wakeAudio();
+  a.state='interrupted';a.dispatchEvent(new Event('statechange'));await settle();expect(a.state).toBe('running');
+  host.dispatchEvent(new Event('pagehide'));a.state='interrupted';a.dispatchEvent(new Event('statechange'));await settle();expect(a.state).toBe('interrupted');
+  host.dispatchEvent(new Event('pageshow'));await settle();expect(a.state).toBe('running');
+});
+it('재개 거절과 미완료에도 안내를 표시하고 실제 running 또는 음소거면 숨긴다',async()=>{
+  vi.useFakeTimers();
+  try{
+    const audio=await import('./audio');audio.trackAudio();const a=new host.AudioContext();await audio.wakeAudio();
+    const hints:boolean[]=[];audio.onAudioRecovery(needed=>hints.push(needed));
+    a.state='interrupted';a.pending=true;host.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(1000);expect(hints.at(-1)).toBe(true);
+    a.pending=false;a.blocked=true;doc.dispatchEvent(new Event('keydown'));await vi.advanceTimersByTimeAsync(1000);expect(hints.at(-1)).toBe(true);
+    a.blocked=false;doc.dispatchEvent(new Event('pointerdown'));await vi.advanceTimersByTimeAsync(1000);expect(a.state).toBe('running');expect(hints.at(-1)).toBe(false);
+    a.state='interrupted';a.blocked=true;host.dispatchEvent(new Event('focus'));await vi.advanceTimersByTimeAsync(1000);expect(hints.at(-1)).toBe(true);
+    await audio.setAudioMuted(true);expect(hints.at(-1)).toBe(false);
+  }finally{vi.useRealTimers();}
+});
+it('실행기가 반환값을 버려도 재개 거절은 처리하고 다음 입력에서 복구한다',async()=>{
+  const audio=await import('./audio');audio.trackAudio();const a=new host.AudioContext();await audio.wakeAudio();
+  a.state='interrupted';a.blocked=true;void a.resume();await settle();
+  a.blocked=false;doc.dispatchEvent(new Event('keydown'));await settle();expect(a.state).toBe('running');
+});

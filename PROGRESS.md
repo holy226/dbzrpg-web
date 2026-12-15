@@ -316,3 +316,11 @@
 - 최종 유효 18회의 runner·OPFS·워커·잠금·WASM 로그와 캡처는 `local/feedback/qa5/`에 보존했다. `verification.json`/`verification-full.txt`의 18회 검사와 `contact-sheet.png` 직접 판독 통과. 할당량 부족으로 교체되지 않은 예비 회차와 하네스 초기 오류는 최종 통계에서 제외하고 보고서에 명시했다.
 - 새 자동 시험 8개 포함 앱 23파일 165시험, typecheck, 최종 수정본 build 통과. 읽기 전용 코드 검토의 화면 판정 지적을 PNG 검증에 반영했다. 증거: `unit-final.txt`, `typecheck-final.txt`, `build-final.txt`, `unit-red.txt`, `worker-red.txt`.
 - 원본 번들 해시 일치, 추적된 local 자료 0개, ignore·diff 확인. 시험 context/8826 서버 종료, 공유 무음 Chrome 유지. 커밋은 지휘자에게 맡기고 한국어 `REPORT-qa5.md`로 인계한다. 다음 단계는 진행하지 않는다.
+
+## 2026-12-16 — QA6 완료 및 인계
+
+- `tasks/qa6.md`에 따라 앱 복귀 오디오 경로를 점검했다. 키보드 capture·패드 눌림·suspended/interrupted statechange 복구, pagehide/pageshow 억제·재개, 재개 실패/미완료 안내 「소리 켜기 — 탭」을 추가했다. 사용자 음소거를 유지한다.
+- 실제 게임 시험에서 실행기가 직접 호출한 resume의 거절 미처리 오류를 재현하고, 원래 Promise 결과를 보존하는 거절 처리기를 추가했다. 수정 전 신규 3실패 및 직접 resume 미처리 오류 기록: `local/feedback/qa6/tests-red.txt`, `direct-resume-red.txt`.
+- 앱 23파일 169시험·typecheck·build 통과. 무음 공유 Chrome 독립 context/8827에서 실제 게임 컨텍스트와 추가 실제 컨텍스트의 복귀·입력·안내·음소거 총 13항목 통과, 페이지 오류 0건. 실행기 자동 resume을 억제한 최종 재시험에서도 각 복구 후 currentTime 최소 0.24초 증가. `browser-result.json`, `summary.json`, `events.json`.
+- 세로·가로 안내 및 복구 화면을 직접 확인했다: `hint-portrait.png`, `hint-landscape.png`, `recovered.png`. 초기 합성 포인터/거절 시험 실패는 별도 보존했다. iOS 네이티브 interrupted·전화/Siri·실제 앱 전환·청음·Bluetooth 패드는 미확인이다.
+- AudioWorklet/EmAudio 출력 경로와 읽기 전용 SDL/OpenAL 전경 복귀 코드를 점검했다. 별도 WASM 장치 함수를 호출하지 않는다. Ruby 패치·DISPLAY_PROFILE 변경 및 번들 이전 필요 없음. 추적 local 자료 0, ignore·diff 확인. 자기 시험 context/8827 서버 종료, 공유 Chrome 유지. 한국어 `REPORT-qa6.md`로 미커밋 인계하고 다음 단계는 진행하지 않는다.
