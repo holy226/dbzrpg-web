@@ -48,7 +48,15 @@ export class Diagnostics {
     },20000);
   }
   started(){this.ready=true;this.stage('실행기 시작 호출 완료 · 게임 화면을 확인해 주세요.');if(!this.failed&&this.outputs)this.notice='';this.update();}
-  runner(kind:'print'|'printErr',...values:unknown[]){this.performance.accept(values.map(describe).join(' '));this.outputs++;this.lastRunnerAt=Date.now();this.lastRunner=values.map(describe).join(' ').replace(/\[(libretro|mkxp-z)[^\]]*\]\s*/g,'');if(this.ready&&!this.failed)this.notice='';this.log('실행기 '+kind,...values);}
+  runner(kind:'print'|'printErr',...values:unknown[]){
+    const text=values.map(describe).join(' ');
+    this.performance.accept(text);this.outputs++;this.lastRunnerAt=Date.now();
+    if(this.ready&&!this.failed)this.notice='';
+    // 정상 성능 패킷은 내부 표시에만 사용한다. 잘못된 패킷·오류는 보존한다.
+    const plain=text.replace(/^(?:\[(?:libretro INFO|mkxp-z stdout)\]\s*)+/,'');
+    if(/^\[WP_FRAME\]\t\d+\t[\d.]+\t\w+$/.test(plain)||plain==='[WP_RESET]'){this.update();return;}
+    this.lastRunner=text.replace(/\[(libretro|mkxp-z)[^\]]*\]\s*/g,'');this.log('실행기 '+kind,...values);
+  }
   fail(error:unknown){this.failed=true;clearTimeout(this.timer);this.notice='실행 오류: '+describe(error);this.log('오류',error);}
   install(target:EventTarget,host:Pick<Console,'log'|'warn'|'error'>=console){
     const originals={log:host.log,warn:host.warn,error:host.error};

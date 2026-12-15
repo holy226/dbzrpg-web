@@ -1,5 +1,15 @@
 # 진행 기록
 
+## 2026-12-16 — QA3 조사·수정 및 인계
+
+- 새 patches/text_refinements.rb로 16px/8px 연속 숫자를 칸 전체 오른쪽에 조판하고 한자를 굵게 그린다. 실제 코어에서 80 내부 빈 열 9→1px, 神 표시 픽셀 317→451개 확인. 폰트·반투명·24자 수명 검사 통과.
+- 카드 문자 change_tone의 저해상도 재착색 경로를 찾아 매핑된 $tec_mozi 조합만 Noto로 재착색한다. 전각 공백 포함, 문자 이름·수량·無限의 전후 개선 확인. 일반 그림·추가 그리기는 기존 경로로 보존한다. 앱·Python preload 등록, DISPLAY_PROFILE 유지. 번들 이전 필요.
+- 정상 WP_FRAME/WP_RESET은 내부 성능 값만 갱신한다. 450샘플 뒤 오류 기록 보존 회귀시험 통과.
+- 무음 공유 Chrome의 독립 context, 포트 8824에서 12개 화면 전후 24장(캔버스 1280×960), 숫자·한자·재착색·창 경계·세이브 SHA256 보존 검사 통과. 증거: local/feedback/qa3/assertions.json, result.json, console.txt, routes.json, compare-*.png.
+- 가운데 정렬 이름 8칸과 얼굴 옆 대화·선택지·전투 메시지도 첫 글자 픽셀을 판정했다. 왼쪽·위쪽 경계 밖 픽셀 0. 사용자 잘림 증상은 미재현이며 해결 판정하지 않는다. 스크롤 전환 전체·특수 카드 연출 전체·스카우터 Sprite 자간은 남은 범위다.
+- 앱 21파일 157시험, Python 24시험, typecheck/build 및 실제 코어 판정기 통과. 독립 검토 지적 4건을 반영하고 재검토·실제 재실행 완료. REPORT-qa3.md에 준비 이벤트 제외·시험 문구·데미지 호출 등 계측 제한을 명시했다.
+- 원본 자료 읽기 전용·게임 자산 local 격리, 커밋/push/배포 없음. 지휘자에게 미커밋 인계하고 다음 단계는 진행하지 않는다.
+
 ## phase0 — 2026-12-15
 
 - using-superpowers와 verification-before-completion 스킬을 적용했다.

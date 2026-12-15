@@ -5,6 +5,13 @@ it('실행기 성능 로그를 받아 진단에 노출하고 새 실행에서 �
  expect(d.performance.sample?.fps).toBe(30);d.begin();expect(d.performance.sample).toBeUndefined();
 });
 afterEach(()=>vi.useRealTimers());
+it('성능 샘플은 내부 값만 갱신하며 진단의 오류를 밀어내지 않는다',()=>{
+ const d=new Diagnostics();d.runner('printErr','중요 오류');
+ for(let i=0;i<450;i++)d.runner('printErr','[mkxp-z stdout] [WP_FRAME]\t60\t2000\tScene_Map');
+ expect(d.performance.sample?.fps).toBe(30);expect(d.text()).toContain('중요 오류');expect(d.text()).not.toContain('[WP_FRAME]');
+ d.runner('print','[WP_RESET]');expect(d.text()).not.toContain('[WP_RESET]');
+ d.runner('printErr','[WP_FRAME] malformed 실제 오류');expect(d.text()).toContain('실제 오류');
+});
 it('여러 줄과 순환 객체도 기록하고 최근 400줄만 보존한다',()=>{
   const d=new Diagnostics(); const circular:any={};circular.self=circular;
   d.log('test',circular,Error('원인'));expect(d.text()).toContain('원인');
