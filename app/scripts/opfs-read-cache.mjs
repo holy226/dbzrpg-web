@@ -4,7 +4,8 @@ export function createBlobReader(){
  return async(blob,pos,len)=>{
   const start=Math.floor(pos/BLOCK)*BLOCK;
   // 작은 파일, 큰 요청, 블록을 가로지르는 요청은 기존 읽기를 그대로 쓴다.
-  if(blob.size<1048576||len<=0||pos<0||!Number.isSafeInteger(pos)||len>BLOCK||pos+len>start+BLOCK)
+  // 블록 크기 이상의 세이브도 캐시한다. 새로 연 File은 별도 객체라 이전 저장 내용과 섞이지 않는다.
+  if(blob.size<BLOCK||len<=0||pos<0||!Number.isSafeInteger(pos)||len>BLOCK||pos+len>start+BLOCK)
    return new Uint8Array(await blob.slice(pos,pos+len).arrayBuffer());
   let index=cache.findIndex(e=>e.blob===blob&&e.start===start),entry;
   if(index>=0){entry=cache.splice(index,1)[0];}
