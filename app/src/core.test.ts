@@ -5,10 +5,40 @@ import { marshalLoad, marshalDump } from './marshal';
 import { controls, gamepadButtons, InputMux, TouchPulse } from './controls';
 import { savePath } from './storage';
 import encryptedFixture from './fixtures/encrypted-zip.json';
-import { patchedScripts, webIni } from './bundle';
+import { patchedScripts, webIni, buildBundle } from './bundle';
+import {webPatches} from './display-profile';
 import { zlibSync, unzlibSync, strFromU8 } from 'fflate';
 
+// 실제 게임 자료 대신 단일 Scripts 항목만 가진 RGSSAD v1을 만든다.
+function scriptArchive(body:Uint8Array){
+  const name=strToU8('Data/Scripts.rvdata'),out=new Uint8Array(16+name.length+body.length),view=new DataView(out.buffer);
+  out.set(strToU8('RGSSAD\0\x01'));let key=0xDEADCAFE,pos=8;
+  const advance=()=>{key=(Math.imul(key,7)+3)>>>0;};
+  view.setUint32(pos,name.length^key,true);pos+=4;advance();
+  for(const value of name){out[pos++]=value^(key&255);advance();}
+  view.setUint32(pos,body.length^key,true);pos+=4;advance();
+  for(let i=0;i<body.length;i++){out[pos++]=body[i]^((key>>>((i%4)*8))&255);if(i%4===3)advance();}
+  return out;
+}
+
 describe('파일 묶음', () => {
+  it('브라우저 묶음 생성 결과가 preload 순서와 실제 캐시 Ruby 파일을 함께 보관한다',async()=>{
+    const scripts=Array.from({length:174},(_,i)=>[i,strToU8('entry'+i),zlibSync(strToU8('# synthetic '+i))]);
+    for(const [i,name]of [[146,'EasyConv'],[147,'Ini_File'],[150,'Hn_Rg_Bitmap'],[169,'HnDebugWindow'],[172,'Main']]as const)scripts[i][1]=strToU8(name);
+    const original=new Blob([zipSync({'DragonBallZ_RPG_Ver1.072/Graphics/synthetic.bin':new Uint8Array([7,8,9])})]);
+    const patch=new Blob([zipSync({'Game.ini':strToU8('[Game]\nScripts=Data/Scripts.rvdata\nTitle=synthetic\n'),'Game.rgss2a':scriptArchive(marshalDump(scripts))})]);
+    const parts:Uint8Array<ArrayBuffer>[]=[];
+    await buildBundle(original,patch,'',async part=>{parts.push(part.slice());},()=>{}, {font:new Blob(['synthetic font']),license:new Blob(['synthetic license'])});
+    const reader=await ZipReader.open(new Blob(parts)),names=reader.entries.map(entry=>entry.name);
+    const generated=JSON.parse(strFromU8(await reader.read(reader.entries.find(entry=>entry.name==='mkxp.json')!)));
+    expect(generated.preloadScript).toEqual(['Web/encoding.rb','Web/legacy_numeric.rb','Web/text_shadow.rb','Web/data_cache.rb','Web/performance.rb']);
+    for(const path of generated.preloadScript)expect(names).toContain(path);
+    for(const [path,source]of Object.entries(webPatches(false)))expect(strFromU8(await reader.read(reader.entries.find(e=>e.name===path)!))).toBe(source);
+    const generatedScripts=marshalLoad(await reader.read(reader.entries.find(entry=>entry.name==='Data/ScriptsWeb.rvdata')!))as (number|Uint8Array)[][];
+    expect(generatedScripts).toHaveLength(175);expect(strFromU8(generatedScripts[173][1]as Uint8Array)).toBe('Main');
+    expect([...await reader.read(reader.entries.find(entry=>entry.name==='Graphics/synthetic.bin')!)]).toEqual([7,8,9]);
+  });
+
   it('경로 이탈을 거부한다', () => {
     for (const p of ['../a','/a','a/../b','C:/a','a//b','a\u0000b']) expect(() => safePath(p)).toThrow();
     expect(safePath('Audio\\BGM\\曲.ogg')).toBe('Audio/BGM/曲.ogg');

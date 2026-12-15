@@ -15,7 +15,7 @@ it('기존 게임 본문과 저장 식별자를 보존하고 설정·폰트만 �
   expect(result.name).toBe('new.mkxpz');const after=await ZipReader.open(new Blob(disk.parts));
   for(const name of ['Game.ini','Game.rgss2a','Data/ScriptsWeb.rvdata','Audio/BGM/test.ogg'])expect(await after.read(after.entries.find(e=>e.name===name)!)).toEqual(await before.read(before.entries.find(e=>e.name===name)!));
   const config=JSON.parse(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name==='mkxp.json')!)));
-  expect(config).toMatchObject({enableHires:true,framebufferScalingFactor:2,windowTitle:'DBZRPG-KO-Web-v1',preloadScript:['keep.rb',SHADOW_PATH],webTextShadow:false});
+  expect(config).toMatchObject({enableHires:true,framebufferScalingFactor:2,windowTitle:'DBZRPG-KO-Web-v1',preloadScript:['keep.rb',SHADOW_PATH,'Web/data_cache.rb','Web/performance.rb'],webTextShadow:false});
   expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name===SHADOW_PATH)!))).toBe(shadowPatch(false));
   expect(after.entries.map(e=>e.name)).toContain(FONT_PATH);expect(after.entries.map(e=>e.name)).toContain(FONT_LICENSE_PATH);
   expect(progress.some(s=>s.includes('%'))).toBe(true);expect(disk.commits).toBe(1);
@@ -23,6 +23,17 @@ it('기존 게임 본문과 저장 식별자를 보존하고 설정·폰트만 �
 it('이미 적용된 번들은 폰트 요청과 다시 쓰기를 생략한다',async()=>{
   await migrateDisplayBundle(record,'high',assets,()=>{});disk.blob=new Blob(disk.parts);disk.commits=0;assets.mockClear();
   expect(await migrateDisplayBundle(record,'high',assets,()=>{})).toBe(record);expect(disk.commits).toBe(0);expect(assets).not.toHaveBeenCalled();
+});
+it('같은 프로필이어도 성능 패치 본문이 낡으면 기존 게임을 보존하며 교체한다',async()=>{
+ await migrateDisplayBundle(record,'high',assets,()=>{});
+ const reader=await ZipReader.open(new Blob(disk.parts)),parts:Uint8Array<ArrayBuffer>[]=[];
+ const writer=new StoredZipWriter(async b=>{parts.push(b.slice());});
+ for(const entry of reader.entries)await writer.add(entry.name,entry.name==='Web/performance.rb'?new Blob(['old patch']):await reader.storedBlob(entry),entry.name==='Web/performance.rb'?undefined:entry.crc);
+ await writer.close();disk.blob=new Blob(parts);disk.parts=[];disk.commits=0;
+ await migrateDisplayBundle(record,'high',assets,()=>{});expect(disk.commits).toBe(1);
+ const after=await ZipReader.open(new Blob(disk.parts));
+ expect(await after.read(after.entries.find(e=>e.name==='Game.rgss2a')!)).toEqual(new TextEncoder().encode('game bytes'));
+ expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name==='Web/performance.rb')!))).not.toBe('old patch');
 });
 it('쓰기 실패는 이전 active를 유지하고 미완성 출력만 버린다',async()=>{
   disk.fail=true;await expect(migrateDisplayBundle(record,'high',assets,()=>{})).rejects.toThrow('용량 부족');

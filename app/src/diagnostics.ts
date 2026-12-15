@@ -1,3 +1,4 @@
+import {FramePerformance} from './performance';
 // 진단은 이 기기 안(메모리·localStorage)에만 보관한다. 게임 파일·비밀번호를 기록하거나 전송하지 않는다.
 function describe(value:unknown):string {
   if(value instanceof Error)return value.stack??`${value.name}: ${value.message}`;
@@ -14,6 +15,7 @@ export class Diagnostics {
   private outputs=0;
   private ready=false;
   private failed=false;
+  performance=new FramePerformance();
   notice='';phase='대기 중';
   memory?:()=>number;
   private beat?:ReturnType<typeof setInterval>;
@@ -39,14 +41,14 @@ export class Diagnostics {
     this.lines=this.lines.slice(-400);this.persist();this.update();
   }
   stage(message:string){this.phase=message;this.log('단계',message);}
-  begin(){clearTimeout(this.timer);clearInterval(this.beat);this.startedAt=Date.now();this.beat=setInterval(()=>this.heartbeat(),5000);this.outputs=0;this.ready=false;this.failed=false;this.notice='';
+  begin(){this.performance=new FramePerformance();clearTimeout(this.timer);clearInterval(this.beat);this.startedAt=Date.now();this.beat=setInterval(()=>this.heartbeat(),5000);this.outputs=0;this.ready=false;this.failed=false;this.notice='';
     this.stage('실행 환경 확인 중…');this.timer=setTimeout(()=>{
       if(this.failed)return;
       if(!this.outputs||!this.ready){this.notice=!this.outputs?'20초 동안 실행기 출력이 없습니다. 로딩 또는 워커 초기화가 멈췄을 수 있습니다.':'20초가 지났지만 실행기 준비가 끝나지 않았습니다.';this.log('주의',this.notice);}
     },20000);
   }
   started(){this.ready=true;this.stage('실행기 시작 호출 완료 · 게임 화면을 확인해 주세요.');if(!this.failed&&this.outputs)this.notice='';this.update();}
-  runner(kind:'print'|'printErr',...values:unknown[]){this.outputs++;this.lastRunnerAt=Date.now();this.lastRunner=values.map(describe).join(' ').replace(/\[(libretro|mkxp-z)[^\]]*\]\s*/g,'');if(this.ready&&!this.failed)this.notice='';this.log('실행기 '+kind,...values);}
+  runner(kind:'print'|'printErr',...values:unknown[]){this.performance.accept(values.map(describe).join(' '));this.outputs++;this.lastRunnerAt=Date.now();this.lastRunner=values.map(describe).join(' ').replace(/\[(libretro|mkxp-z)[^\]]*\]\s*/g,'');if(this.ready&&!this.failed)this.notice='';this.log('실행기 '+kind,...values);}
   fail(error:unknown){this.failed=true;clearTimeout(this.timer);this.notice='실행 오류: '+describe(error);this.log('오류',error);}
   install(target:EventTarget,host:Pick<Console,'log'|'warn'|'error'>=console){
     const originals={log:host.log,warn:host.warn,error:host.error};

@@ -1,4 +1,6 @@
 import {ZipReader} from './archive';
+import performanceSource from '../../patches/performance.rb?raw';
+import dataCacheSource from '../../patches/data_cache.rb?raw';
 import shadowSource from '../../patches/text_shadow.rb?raw';
 export type TextQuality='high'|'basic';
 export const TEXT_QUALITY_KEY='text-quality';
@@ -12,6 +14,7 @@ export const fontAliases=['UmePlus Gothic','Ume Gothic','Arial','ＭＳ ゴシ�
 export function normalizeTextQuality(value:unknown):TextQuality{return value==='basic'?'basic':'high';}
 export function normalizeTextShadow(value:unknown):boolean{return value===true;}
 export function shadowPatch(enabled:boolean):string{return shadowSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace('ENABLED = false','ENABLED = '+String(enabled));}
+export function webPatches(shadow:boolean):Record<string,string>{return {[SHADOW_PATH]:shadowPatch(shadow),'Web/data_cache.rb':dataCacheSource.replace(/\r\n/g,'\n'),'Web/performance.rb':performanceSource.replace(/\r\n/g,'\n')};}
 export function renderSize(quality:TextQuality){return quality==='high'?{width:1280,height:960}:{width:640,height:480};}
 export async function readBundleTextQuality(blob:Blob):Promise<TextQuality>{
   const reader=await ZipReader.open(blob),entry=reader.entries.find(e=>e.name==='mkxp.json');
@@ -30,7 +33,7 @@ export function displayConfig(original:Record<string,unknown>,quality:TextQualit
   const preloads=Array.isArray(original.preloadScript)?original.preloadScript.filter((s):s is string=>typeof s==='string'):typeof original.preloadScript==='string'?[original.preloadScript]:[];
   return {...original,enableHires:quality==='high',framebufferScalingFactor:scale,textureScalingFactor:scale,atlasScalingFactor:scale,
     fontSub:[...new Set([...existing,...fontAliases])].filter(n=>n&&n!==FONT_FAMILY).map(n=>n+'>'+FONT_FAMILY),
-    preloadScript:[...preloads.filter(s=>s!==SHADOW_PATH),SHADOW_PATH],
+    preloadScript:[...preloads.filter(s=>!Object.hasOwn(webPatches(shadow),s)),...Object.keys(webPatches(shadow))],
     webDisplayProfile:DISPLAY_PROFILE,webTextQuality:quality,webTextShadow:shadow};
 }
 export interface FontAssets {font:Blob;license:Blob}
