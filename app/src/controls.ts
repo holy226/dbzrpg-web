@@ -77,7 +77,8 @@ export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string
   const send=(id:number,b:string,d:boolean)=>{
     mux.set('touch:'+id,b,d);
     const ids=held.get(b)??new Set<number>();if(d)ids.add(id);else ids.delete(id);held.set(b,ids);
-    for(const el of root.querySelectorAll<HTMLButtonElement>('[data-control]')){
+    // 방향키만 기능 기준으로 눌림 표시(미끄러뜨리기). 나머지는 실제로 누른 버튼만 표시한다.
+    for(const el of root.querySelectorAll<HTMLButtonElement>('.dpad [data-control]')){
       if(controls[el.dataset.control as keyof typeof controls].retro===b){el.classList.toggle('pressed',ids.size>0);el.setAttribute('aria-pressed',String(ids.size>0));}
     }
     if(d)vibrate();
@@ -93,8 +94,10 @@ export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string
   for(const el of root.querySelectorAll<HTMLButtonElement>('[data-control]')){
     if(dpad.contains(el))continue;
     const c=controls[el.dataset.control as keyof typeof controls];
-    el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);pulse.down(e.pointerId,c.retro);});
-    const release=(e:PointerEvent)=>{pulse.up(e.pointerId);};
+    const own=new Set<number>();
+    const mark=()=>{el.classList.toggle('pressed',own.size>0);el.setAttribute('aria-pressed',String(own.size>0));};
+    el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);own.add(e.pointerId);mark();pulse.down(e.pointerId,c.retro);});
+    const release=(e:PointerEvent)=>{own.delete(e.pointerId);mark();pulse.up(e.pointerId);};
     el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
   }
   let connected=false,raf=0; const poll=()=>{const next=syncGamepads(navigator.getGamepads?.()??[],mux);if(next.connected&&!connected){pulse.cancel();slide.cancel();pointers.clear();}connected=next.connected;status(next.label,connected);raf=requestAnimationFrame(poll);};raf=requestAnimationFrame(poll);
