@@ -11,7 +11,7 @@ const p = await c.newPage();
 await p.goto(process.argv[2]); await p.waitForTimeout(5000);
 if (!(await p.isVisible('#start'))) { await p.setInputFiles('#bundle', 'local/runner/aeth/aetherion.mkxpz'); await p.waitForSelector('#start', {state:'visible', timeout:300000}); }
 await p.click('#start').catch(e=>console.log('no start', e.message));
-for (let t = 0; t < 120; t += 10) {
+for (let t = 0; t < (+process.argv[3]||120); t += 10) {
   await p.waitForTimeout(10000);
   const r = await p.evaluate(() => (globalThis.__mems||[]).map(x => [x.d.initial, x.d.maximum, x.d.shared, Math.round(x.m.buffer.byteLength/1048576)]));
   const last = await p.evaluate(() => document.querySelector('#runner-phase')?.textContent ?? '');

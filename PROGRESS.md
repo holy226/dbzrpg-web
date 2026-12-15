@@ -123,3 +123,23 @@
 - 실제 실행기 AudioContext의 복귀 세 이벤트/패드 터치 재개, 음소거 뒤 복귀/터치에도 suspended 유지, 다시 켜기 뒤 running을 확인했다. 모의 Gamepad 연결/해제·저장 관리·그 안의 진단도 확인했다. 최종 pageErrors=[], 오류 안내 빈 문자열, 눌린 버튼 없음, 오디오running, 진동 API호출11회. headless.txt에 ERROR가 없고 qa-summary.json은 PASS다.
 - 실제 iPhone 청음·진동·엄지 도달성·Bluetooth FlipPad와 필드/전투 전체 조작은 미확인이다. 초기 탐색 실패·음소거 문제는 별도 실패 증거로 보존했다. 게임 자료/화면은 local/에만 두고 추적 없음·ignore를 확인했다. 기존 .claude/와 phase5 계획은 수정하지 않았다. EXE/DLL 실행·폴더 밖 변경·커밋·푸시·배포는 하지 않았다.
 - REPORT-phase6.md를 작성했다. 로컬 시험 서버와 별도 헤드리스 컨텍스트를 종료했다. 이 단계에서 멈추며 후속 커밋·배포는 Claude가 검토한다.
+
+
+## phase7 — 글자 선명도 비교 실험 진행
+
+- tasks/phase7.md에 따라 배포 파일을 수정하지 않고 local/feedback/phase7에서 별도 CDP 컨텍스트로 비교 중이다. 기존 시험 64개, Python 시험 14개, 형 검사 통과(각 시험 로그 및 check-exit-codes.json).
+- Noto 가변 원본의 기본 축은 wght=100(Thin)이다. wght=400 정적 Regular와 가변 원본의 별도 번들을 만들었으며, 원본 번들의 SHA-256 동일 및 Fonts/mkxp.json 외 1,246개 항목 CRC·크기 일치를 검사했다(font-evidence.json).
+- 390×844 DPR3 모의 실행에서 ResizeObserver.devicePixelContentBoxSize가 390×293을 주는 것을 확인했다. CSS 1280×960 + transform 축소 방식으로 실제 캔버스 1280×960/표시 390×292.5를 확인했다. 실제 iPhone 동작으로 일반화하지 않는다. 최종 비교와 보고서 작성 중.
+- 사용자 지시에 따라 기존 F1/F2 확대 조합은 탈락 자료로 보존하고 방향 H(내부 Hires 2/3배)와 P(Galmuri 실제 12/24ppem, solidFonts)를 우선 시험한다. 모든 변형 번들과 실험 코드는 local/feedback/phase7에만 둔다.
+- P12의 실제 게임 3장면을 촬영했고 글꼴 프로브 일반/굵게 모두 alphaValues=0,255 및 middlePixels=0을 확인했다. H2는 내부 Bitmap.hires=320×96을 확인했으나 초기 계측 오류와 간헐적 WASM/OPFS 시작 실패가 있어 별도 로그를 보존하며 재시험 중이다. 최종 compare2와 성능 수치·제약을 보고서에 정리한다.
+
+### phase7 최종 — H2/H3 + Noto 우선 비교 완료
+
+- 마지막 「지휘자 추가 (최우선)」에 따라 다른 P 촬영을 중단하고 HN2(Hires2×+Noto Regular400), HN3(Hires3×+Noto Regular400)의 타이틀·대사·옵션·전투 선택 화면을 촬영했다. 원본은 local/feedback/phase7/HN2/, HN3/ 아래 1170×2532 PNG와 verification.json, runner-log.txt다.
+- 실제 Bitmap.hires 320×96/480×144, 출력1280×960/1920×1440을 확인했다. 비교판 compare2-title.png, compare2-dialogue.png, compare2-menu.png에 F1S1/H3갈무리/HN2/HN3/기존P12를 같은 좌표로 배치했다. P24는 중단 당시 타이틀만 있어 제외했다.
+- 최종 120 Graphics.update 완전 구간에서 HN2 대사30.403FPS·전투15.504FPS, HN3 대사11.975FPS·전투7.620FPS를 기록했다. 두 실행 모두 관찰된 가장 큰 단일 WASM Memory 최대643,301,376바이트(613.5MiB)다. 250ms 용량 추적이며 GPU·프로세스 전체 메모리는 포함하지 않는다. Chrome158/SwiftShader 공유환경의 짧은 표본이므로 실제 iPhone 성능으로 일반화하지 않는다.
+- 전투는 phase2-final/saves.zip의 기존Save1 복사본을 게임의 Scene_File.read_save_data로 정상 로드한 뒤 내장 연습이벤트9035를 호출했다. 적27·아군3/4·brightness255와 실제 전투 선택 화면을 확인했다. 일반 플레이 조우나 공격 이펙트 성능 검증으로 주장하지 않는다.
+- 타이틀 고정 글자29,920픽셀에서 H3갈무리와 HN3노토의 RGB 차이0을 확인했다(title-glyph-evidence.json). 타이틀은16×24 이미지글자셀을 blt하므로 폰트교체만으로 원본디테일이 늘지 않는다.
+- 전투 명령의 /tmp 접근 불가, /Save 삭제 EIO, 오프닝 직후 공통이벤트38의 nil 비교 실패를 각각 보존했다. 최종 실험은 /Save 읽기·메모리1회플래그·기존세이브정상로드로 성공했다. 원본 게임 로직과 배포용 앱 코드는 바꾸지 않았다.
+- 최종 비교 산출물 검증 PASS, 오류0(final-verification.json). 초기 F1S1/H3/P12의 측정방식 차이 경고는 보고서에 적었다. 기존 앱64개·Python14개 시험 및 형 검사 통과 로그를 보존했다. 전체ZIP CRC와 보호대상해시 전후 일치, local 추적파일0·ignore를 확인했다(final-scope-audit.json).
+- 한국어 REPORT-phase7.md에 추천, 사진 경로, 실제 수치, 실패 이력, 폰트용량/서브셋, 재가져오기 및 배포 후속 변경을 정리했다. 외부 AGENTS.md/tasks/phase7.md/tools/mem-probe.mjs/.claude/docs 변경은 보존했다. 게임 EXE/DLL 실행·커밋·푸시·배포는 하지 않았다. phase7에서 멈춘다.
