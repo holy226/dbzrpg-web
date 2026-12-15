@@ -9,6 +9,7 @@ import {diagnostics} from './diagnostics';
 import {recordEnvironment} from './capabilities';
 import {setAudioMuted} from './audio';
 import {createAppUpdater} from './app-update';
+import {finishGameFileWorker} from './game-file-worker';
 
 diagnostics.install(window);
 
@@ -88,14 +89,20 @@ bindControls($('pad'),mux,(s,connected)=>{$('gamepad').textContent=s;document.bo
 async function refresh(){const game=await activeGame();$<HTMLButtonElement>('start').disabled=busy||!displayReady;$('ready').hidden=!game;$('setup').hidden=!!game;if(game)$('game-info').textContent=`${game.label} · ${(game.size/1048576).toFixed(1)} MiB · 이 기기에 보관 중`;}
 async function runFileWorker(data:Record<string,unknown>){
   const worker=new Worker(new URL('./import.worker.ts',import.meta.url),{type:'module'});
-  return new Promise<void>((resolve,reject)=>{worker.onmessage=({data})=>{if(data.progress)status(data.progress);if(data.done){worker.terminate();resolve();}if(data.error){worker.terminate();reject(Error(data.error));}};worker.onerror=e=>{worker.terminate();reject(Error(e.message));};worker.postMessage({...data,quality:textQuality,shadow:textShadow,base:new URL(import.meta.env.BASE_URL,location.href).href});});
+  return new Promise<boolean>((resolve,reject)=>{worker.onmessage=({data})=>{
+    if(data.progress)status(data.progress);
+    try{const ready=finishGameFileWorker(data,()=>worker.terminate(),()=>{
+      diagnostics.log('게임 파일 교체','새 번들 저장 완료 · 문서를 새로 연 뒤 시작합니다.');
+      status('게임 파일 저장 완료 · 실행 환경을 새로 여는 중…');location.reload();
+    });if(ready!==undefined)resolve(ready);}catch(e){reject(e);}
+  };worker.onerror=e=>{worker.terminate();reject(Error(e.message));};worker.postMessage({...data,quality:textQuality,shadow:textShadow,base:new URL(import.meta.env.BASE_URL,location.href).href});});
 }
 async function prepareSavedGame(){
   if(!await activeGame()){displayReady=true;return;}
   busy=true;$<HTMLButtonElement>('start').disabled=true;
   $('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=true);
   try{try{const persistent=await navigator.storage.persist?.();diagnostics.log('storage.persist 자동 이전',persistent??'미지원');}catch(e){diagnostics.log('storage.persist 실패',e);}
-    await runFileWorker({migrate:true});displayReady=true;status('글자 설정 준비 완료 · 세이브를 유지했습니다.');}
+    if(!await runFileWorker({migrate:true}))return;displayReady=true;status('글자 설정 준비 완료 · 세이브를 유지했습니다.');}
   catch(e){displayReady=true;status('글자 설정 적용 보류: '+(e as Error).message+' 기존 번들로 실행할 수 있습니다. 공간과 연결을 확인한 뒤 다시 열면 재시도합니다.');diagnostics.log('글자 설정 이전 보류',e);}
   finally{busy=false;$('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=false);await refresh();}
 }
@@ -118,10 +125,10 @@ $('text-shadow').addEventListener('change',async()=>{
   catch(e){select.value=textShadow?'on':'off';$('text-shadow-note').textContent='설정 저장 실패: '+(e as Error).message;}
   finally{select.disabled=false;}
 });
-async function importGame(data:Record<string,unknown>){if(busy)return;busy=true;$('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=true);try{await navigator.storage.persist?.();const estimate=await navigator.storage.estimate();const required=((data.bundle??data.original)as File).size*1.6;if(estimate.quota && estimate.quota-(estimate.usage??0)<required)throw Error('게임을 보관할 저장 공간이 부족합니다.');
-  await runFileWorker(data);displayReady=true;
+async function importGame(data:Record<string,unknown>){if(busy)return;busy=true;displayReady=false;$<HTMLButtonElement>('start').disabled=true;$('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=true);try{await navigator.storage.persist?.();const estimate=await navigator.storage.estimate();const required=((data.bundle??data.original)as File).size*1.6;if(estimate.quota && estimate.quota-(estimate.usage??0)<required)throw Error('게임을 보관할 저장 공간이 부족합니다.');
+  if(!await runFileWorker(data))return;displayReady=true;
   status('게임 파일을 이 기기에 저장했습니다.');await refresh();
-}catch(e){status('가져오기 실패: '+(e as Error).message);}finally{busy=false;$('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=false);await refresh();}}
+}catch(e){displayReady=true;status('가져오기 실패: '+(e as Error).message);}finally{busy=false;$('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=false);await refresh();}}
 $('zip-form').addEventListener('submit',e=>{e.preventDefault();const original=$<HTMLInputElement>('original').files?.[0],patch=$<HTMLInputElement>('patch').files?.[0],password=$<HTMLInputElement>('password').value;$<HTMLInputElement>('password').value='';if(original&&patch)void importGame({original,patch,password});});
 $('bundle').addEventListener('change',()=>{const bundle=$<HTMLInputElement>('bundle').files?.[0];if(bundle)void importGame({bundle});});
 $('replace').onclick=()=>{$('setup').hidden=false;$('ready').hidden=true;};

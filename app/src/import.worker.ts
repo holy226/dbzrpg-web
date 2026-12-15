@@ -16,7 +16,7 @@ self.onmessage=async({data})=>{
       if(data.migrate){
         const game=await activeGame();
         const record=game?await migrateDisplayBundle(game,quality,loadAssets,progress,shadow):null;
-        result={done:record??true};
+        result={done:record??true,changed:!!record&&record.name!==game?.name};
       }else{
       const assets=await loadAssets();
       sink=await createGameSink(data.bundle?.name??data.original?.name??'사용자 게임');
@@ -33,7 +33,7 @@ self.onmessage=async({data})=>{
           catch(e){await w.abort().catch(()=>{});throw e;}
         }:undefined,quality,shadow);
       }
-      result={done:await sink.commit()};
+      result={done:await sink.commit(),changed:true};
       }
     }catch(e){await sink?.abort();result={error:e instanceof Error?e.message:String(e)};}
     finally{data.password='';await root?.removeEntry(tempName).catch(()=>{});}
