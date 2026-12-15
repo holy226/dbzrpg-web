@@ -4,7 +4,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { patchOpfsReadCache } from './opfs-read-cache.mjs';
 await build({base:'./',build:{target:'es2022'}});
-// 읽기 전용 OPFS Blob의 작은 반복 읽기를 최대 512KiB로 제한해 재사용한다.
+// 읽기 전용 OPFS Blob의 작은 반복 읽기를 8블록으로 재사용한다(보존 버퍼 최대 512KiB).
 // 생성 JS가 바뀌면 묵묵히 잘못 패치하지 않고 빌드를 중단한다.
 const runnerPath='dist/runner/mkxp-z_libretro.js';
 await writeFile(runnerPath,patchOpfsReadCache(await readFile(runnerPath,'utf8')));

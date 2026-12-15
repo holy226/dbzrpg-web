@@ -13,6 +13,20 @@ it('작은 반복 읽기는 원본 바이트를 유지하며 같은 블록을 �
  expect([...await read(f.blob,40,50)]).toEqual([...f.bytes.slice(40,90)]);
  expect(f.reads()).toBe(1);
 });
+it('64KiB 이상 작은 세이브 스냅샷도 블록을 재사용한다',async()=>{
+ const f=fixture(3*65536),read=createBlobReader();
+ for(let pos=0;pos<f.bytes.length;pos+=4096)
+  expect([...await read(f.blob,pos,16)]).toEqual([...f.bytes.slice(pos,pos+16)]);
+ expect(f.reads()).toBe(3);
+});
+it('작은 세이브의 마지막 블록은 EOF를 지키고 다시 연 스냅샷과 구분한다',async()=>{
+ const f=fixture(167212),read=createBlobReader();
+ expect([...await read(f.blob,f.bytes.length-8,30)]).toEqual([...f.bytes.slice(-8)]);
+ expect((await read(f.blob,f.bytes.length,4)).length).toBe(0);
+ expect(f.reads()).toBe(1);
+ const reopened=new Blob([new Uint8Array(f.bytes.length).fill(99)]);
+ expect([...await read(reopened,f.bytes.length-8,30)]).toEqual(Array(8).fill(99));
+});
 it('블록 경계·큰 읽기·EOF·빈 읽기는 원래 slice와 같다',async()=>{
  const f=fixture(),read=createBlobReader();
  for(const [pos,len]of [[65530,20],[123,100000],[f.bytes.length-8,30],[f.bytes.length,20],[0,0]])
