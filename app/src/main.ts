@@ -1,10 +1,12 @@
 import './style.css';
+import './flippad.css';
 import { activeGame, listSaves, restoreSaves, savePath } from './storage';
 import { GameRunner } from './runner';
 import { controls, InputMux, bindControls } from './controls';
 import { ZipReader, StoredZipWriter } from './archive';
 import {diagnostics} from './diagnostics';
 import {recordEnvironment} from './capabilities';
+import {setAudioMuted} from './audio';
 
 diagnostics.install(window);
 
@@ -23,16 +25,18 @@ $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" 
 <aside id="runner-state" role="status" aria-live="polite"><strong id="runner-phase">대기 중</strong><p id="runner-notice" role="alert" hidden></p></aside>
 <div id="screen"><canvas id="canvas" width="640" height="480" tabindex="0"></canvas></div>
 <section id="play"><div id="pad">
-<div class="shoulders">${['l','r'].map(button).join('')}</div>
+<div class="shoulders shoulders-left">${['l','fast'].map(button).join('')}</div><div class="shoulders shoulders-right">${['z','r'].map(button).join('')}</div>
 <div class="dpad" role="group" aria-label="방향 패드 · 미끄러뜨려 방향 전환 · 대각선 지원">${['up','left','down','right'].map(button).join('')}<span class="dpad-center" aria-hidden="true">✦</span></div>
-<div class="actions" role="group" aria-label="게임 동작"><div class="auxiliary">${['menu','y'].map(button).join('')}</div>${['fast','cancel','confirm'].map(button).join('')}</div>
-<details class="more-controls"><summary>더보기</summary><div>${['z','start'].map(button).join('')}<small>드물게 쓰는 보조 입력</small></div></details>
-</div><span id="gamepad" class="muted"></span><div class="toolbar play-tools"><button id="pause" aria-label="일시정지 / 저장 관리">Ⅱ 저장</button><button id="sound" aria-label="소리 켜기">♪ 소리</button><button id="open-diagnostics" aria-expanded="false" aria-controls="diagnostics">진단</button></div><small>왼쪽 방향 패드는 미끄러뜨려 조작 · 오른쪽 결정/취소<br>물리 게임패드는 표준 모드로 연결하세요.</small></section>
+<div class="actions" role="group" aria-label="게임 동작">${['menu','y','confirm','cancel'].map(button).join('')}</div>
+<button id="pause" class="system-button" aria-label="일시정지 / 저장 관리"><span aria-hidden="true">★</span><small>저장 관리</small></button>
+<div class="select-start">${['select','start'].map(button).join('')}</div>
+<button id="sound" class="system-button" aria-label="소리 끄기" aria-pressed="false"><span class="checker" aria-hidden="true"></span><small>소리 켜짐</small></button>
+</div><span id="gamepad" class="muted"></span></section>
 <p id="status" role="status" aria-live="polite"></p>
 <details id="diagnostics"><summary>진단 기록 <span id="diagnostic-count"></span></summary><button id="close-diagnostics" type="button">닫기</button><p id="diagnostic-phase" role="status"></p><p id="diagnostic-notice" role="alert" hidden></p><p><small>최근 400줄을 이 화면에만 보관합니다. 검은 화면이면 복사해서 전달해 주세요.</small></p><button id="copy-diagnostics" type="button">복사</button><span id="copy-status" role="status"></span><textarea id="diagnostic-log" readonly aria-label="진단 기록 내용" spellcheck="false"></textarea></details>
 <details id="help"><summary>오프라인과 저장 안내</summary><p>Safari 공유 → 홈 화면에 추가로 설치하세요. 화면 위의 ‘오프라인 준비 완료’를 확인한 뒤 네트워크를 끄세요. 다시 열 때 게임 시작 버튼을 누르면 소리가 켜집니다.</p><p>게임 안 저장을 사용하세요. 브라우저/앱을 닫고 다시 열어도 저장을 유지합니다. 홈 화면 아이콘 삭제, 사이트 데이터 삭제, 기기 용량 부족 때의 데이터 보존은 보장할 수 없으므로 백업을 내려받으세요.</p><p><a href="./licenses/NOTICE.txt">라이선스 고지</a></p></details></main>
-<div id="overlay" hidden><section class="card"><h2>일시정지</h2><div class="toolbar"><button id="resume" class="primary">게임 계속</button><button id="export">세이브 내보내기</button></div><label for="restore">세이브 ZIP 가져오기</label><input id="restore" type="file" accept=".zip"><p class="muted">같은 슬롯은 백업 파일로 교체됩니다. 복원한 뒤 페이지를 다시 열어 주세요.</p><p id="save-status" role="status"></p><button id="reload" hidden>저장 완료 · 다시 열기</button></section></div>`;
-function button(id:string){const c=controls[id as keyof typeof controls];return `<button type="button" data-control="${id}" aria-label="${c.label}" aria-pressed="false">${id==='menu'?'스카우터<br>정보(X)':c.label}</button>`;}
+<div id="overlay" hidden><section class="card"><h2>일시정지</h2><div class="toolbar"><button id="resume" class="primary">게임 계속</button><button id="export">세이브 내보내기</button><button id="open-diagnostics" aria-expanded="false" aria-controls="diagnostics">진단</button></div><label for="restore">세이브 ZIP 가져오기</label><input id="restore" type="file" accept=".zip"><p class="muted">같은 슬롯은 백업 파일로 교체됩니다. 복원한 뒤 페이지를 다시 열어 주세요.</p><p id="save-status" role="status"></p><button id="reload" hidden>저장 완료 · 다시 열기</button></section></div>`;
+function button(id:string){const c=controls[id as keyof typeof controls];const symbols:Record<string,string>={l:'L1',fast:'L2',z:'R2',r:'R1',menu:'X',y:'Y',confirm:'A',cancel:'B',select:'SELECT',start:'START'};const label=id==='menu'?'스카우터':id==='cancel'?'취소':c.label;return `<button type="button" data-control="${id}" aria-label="${symbols[id]?symbols[id]+' · ':''}${c.label}" aria-pressed="false"><span>${symbols[id]??c.label}</span>${symbols[id]?`<small>${label}</small>`:''}</button>`;}
 let diagnosticFrame=0;
 diagnostics.subscribe(()=>{if(diagnosticFrame)return;diagnosticFrame=requestAnimationFrame(()=>{diagnosticFrame=0;
   const text=diagnostics.text(),area=$<HTMLTextAreaElement>('diagnostic-log');
@@ -53,7 +57,7 @@ $('copy-diagnostics').onclick=async()=>{const text=diagnostics.text();try{await 
 void recordEnvironment().catch(e=>diagnostics.log('환경 검사 실패',e));
 const runner=new GameRunner(), mux=new InputMux((b,d)=>runner.input(b,d));let busy=false,running=false;
 const status=(s:string)=>{$('status').textContent=s;};
-bindControls($('pad'),mux,s=>{$('gamepad').textContent=s;});
+bindControls($('pad'),mux,(s,connected)=>{$('gamepad').textContent=s;document.body.classList.toggle('physical-pad',connected);});
 async function refresh(){const game=await activeGame();$('ready').hidden=!game;$('setup').hidden=!!game;if(game)$('game-info').textContent=`${game.label} · ${(game.size/1048576).toFixed(1)} MiB · 이 기기에 보관 중`;}
 async function importGame(data:Record<string,unknown>){if(busy)return;busy=true;$('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=true);try{await navigator.storage.persist?.();const estimate=await navigator.storage.estimate();const required=((data.bundle??data.original)as File).size*1.6;if(estimate.quota && estimate.quota-(estimate.usage??0)<required)throw Error('게임을 보관할 저장 공간이 부족합니다.');
   const worker=new Worker(new URL('./import.worker.ts',import.meta.url),{type:'module'});
@@ -64,7 +68,8 @@ $('zip-form').addEventListener('submit',e=>{e.preventDefault();const original=$<
 $('bundle').addEventListener('change',()=>{const bundle=$<HTMLInputElement>('bundle').files?.[0];if(bundle)void importGame({bundle});});
 $('replace').onclick=()=>{$('setup').hidden=false;$('ready').hidden=true;};
 $('start').onclick=async()=>{if(running)return;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');await runner.start(game,$<HTMLCanvasElement>('canvas'));running=true;status('');await runner.unlockAudio();}catch(e){document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}};
-$('sound').onclick=()=>{void runner.unlockAudio().catch(e=>status('소리 시작 실패: '+e.message));};
+let muted=false;
+$('sound').onclick=()=>{muted=!muted;$('sound').setAttribute('aria-pressed',String(muted));$('sound').setAttribute('aria-label',muted?'소리 켜기':'소리 끄기');$('sound').querySelector('small')!.textContent=muted?'소리 꺼짐':'소리 켜짐';void setAudioMuted(muted).catch(e=>status('소리 전환 실패: '+e.message));};
 $('pause').onclick=()=>{mux.clear();runner.pause();$('overlay').hidden=false;};$('resume').onclick=()=>{$('overlay').hidden=true;runner.resume();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){mux.clear();runner.pause();$('overlay').hidden=false;void runner.flush().catch(e=>status('저장 동기화 실패: '+e.message));}});
 $('export').onclick=async()=>{try{await runner.flush();const files=await listSaves();if(!Object.keys(files).length)throw Error('게임 안에서 먼저 저장하세요.');const parts:Uint8Array<ArrayBuffer>[]=[];const w=new StoredZipWriter(async b=>{parts.push(b.slice() as Uint8Array<ArrayBuffer>);});for(const [p,b]of Object.entries(files))await w.add(p,b);await w.close();const url=URL.createObjectURL(new Blob(parts,{type:'application/zip'}));const a=document.createElement('a');a.href=url;a.download='dbzrpg-saves-'+new Date().toISOString().slice(0,10)+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('save-status').textContent='세이브 백업을 내보냈습니다.';}catch(e){$('save-status').textContent=(e as Error).message;}};

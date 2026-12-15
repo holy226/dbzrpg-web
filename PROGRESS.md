@@ -110,3 +110,16 @@
 - 실제 타이틀 메뉴의 아래→대각선→위→중앙 미끄러뜨리기, 메뉴 커서 변화, 결정 한 번으로 새 게임 첫 설명창 진입, 두 손가락 방향+결정 누름/해제를 확인했다. 증거: `slide-*.png`, `confirm-enters-game.png`, `multitouch.png`, `portrait-game.png`, `landscape-game.png`, `headless.txt`, `runner-log.txt`. 자동 재시험은 타이틀 애니메이션 중 입력한 결과를 성공으로 보지 않도록 메뉴/설명창 검출을 추가했다.
 - 실제 iPhone/PWA 앱 전환 후 청음·진동·엄지 도달성과 Bluetooth8BitDo는 미확인이다. 게임 자료와 화면 증거는 local/에만 있고 추적이 없으며 local/·app/dist ignore를 확인했다. 기존 .claude/는 수정하지 않았다. EXE/DLL 실행·폴더 밖 변경·커밋·푸시·배포는 하지 않았다.
 - `REPORT-phase5.md`를 작성했다. 이 단계에서 멈추며 후속 커밋·배포는 Claude가 검토한다.
+
+## phase6 — FlipPad 배치와 실물 패드 대응 (2026-12-15)
+
+- iphone4.txt를 읽고 flippad-layout.png를 직접 열어 비율·간격을 확인했다. 세로는 게임 아래 남는 면 전체를 검은 FlipPad처럼 사용한다. 위 L1/L2/R2/R1, 가운데 156px 십자키와 지름60px X/Y/A/B 마름모, 아래 ★/SELECT/START/체크무늬를 배치했다.
+- 가로는 요청한 좌우 묶음으로 분리하고 게임/버튼 비겹침을 검사했다. 844×390에서 가상 패드 사용 시 게임460×345, 모의 실물 패드 연결 시520×390으로 확대했다. 연결 해제 시 가상 패드가 돌아온다. 세로 게임390×292.5다. ★는 저장 관리, 체크무늬는 소리 켜기/끄기, 진단은 일시정지 안으로 이동했다.
+- 닌텐도식 실물 매핑 A1/B0/X3/Y2, L1=4/R1=5/L2=6/R2=7/SELECT=8/START=9, 방향12~15를 지시대로 연결했다. SELECT는 별도 고속 기능이 없어 RGSS Z, START는 RGSS B다. 물리 버튼별 입력원 분리로 중복 기능 동시 누름의 조기 해제를 방지한다. 기존 슬라이드·대각선·멀티터치·80ms 보장·진동 호출을 유지했다.
+- 독립 검토에서 음소거 중 새 running AudioContext 문제를 발견해 수정했다. 실제 게임의 직접 resume 반복 호출이 음소거를 해제하는 문제도 호출 스택으로 확인했다. 새 컨텍스트·늦은 resume·직접 resume를 실패 시험으로 재현하고 생성/재개 경계에서 수정했다. 기존 복귀/터치 소리 복구는 유지했다.
+- 전체9개 파일64개 단위 시험·형 검사·빌드 통과. 증거: local/feedback/phase6/unit-tests.txt, typecheck.txt, build.txt, check-exit-codes.txt. 실패 회귀: tests-red.txt, poll-red.txt, mute-race-red.txt, engine-resume-red.txt. 독립 검토: review.txt.
+- HeadlessChrome158에서 실제 OPFS 게임을 실행했다. 390×844·844×390, 세로 위47/아래34·가로 좌우47/아래21 모의 safe-area에서 4:3·크기·겹침/잘림/스크롤 없음과 가로 게임/버튼 비겹침을 검사하고 화면을 직접 확인했다. 증거: portrait.png, landscape.png, *-safearea.png, verification.json, qa-summary.json.
+- 실제 타이틀 방향 미끄러짐·대각선·커서 이동, A로 옵션 진입/B로 타이틀 복귀, A로 새 게임 설명창 진입, 방향+결정 두 손가락 입력을 확인했다. 증거: slide-*.png, confirm-options.png, cancel-back-title.png, confirm-enters-game.png, multitouch.png, landscape-game.png.
+- 실제 실행기 AudioContext의 복귀 세 이벤트/패드 터치 재개, 음소거 뒤 복귀/터치에도 suspended 유지, 다시 켜기 뒤 running을 확인했다. 모의 Gamepad 연결/해제·저장 관리·그 안의 진단도 확인했다. 최종 pageErrors=[], 오류 안내 빈 문자열, 눌린 버튼 없음, 오디오running, 진동 API호출11회. headless.txt에 ERROR가 없고 qa-summary.json은 PASS다.
+- 실제 iPhone 청음·진동·엄지 도달성·Bluetooth FlipPad와 필드/전투 전체 조작은 미확인이다. 초기 탐색 실패·음소거 문제는 별도 실패 증거로 보존했다. 게임 자료/화면은 local/에만 두고 추적 없음·ignore를 확인했다. 기존 .claude/와 phase5 계획은 수정하지 않았다. EXE/DLL 실행·폴더 밖 변경·커밋·푸시·배포는 하지 않았다.
+- REPORT-phase6.md를 작성했다. 로컬 시험 서버와 별도 헤드리스 컨텍스트를 종료했다. 이 단계에서 멈추며 후속 커밋·배포는 Claude가 검토한다.

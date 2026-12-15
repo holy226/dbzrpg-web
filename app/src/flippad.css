@@ -1,0 +1,48 @@
+/* 사진의 위 어깨키·가운데 십자/마름모·아래 시스템키 배치를 따른다. */
+.playing{background:#141414}
+#pad{touch-action:none;user-select:none;-webkit-user-select:none;position:relative;width:100%;height:100%;min-height:420px;background:radial-gradient(ellipse at 50% 35%,#292929,#141414 85%);border-top:1px solid #373737}
+#pad button{touch-action:none;-webkit-touch-callout:none;position:absolute;padding:0;min-width:0;min-height:0;color:#e2e2e2;background:linear-gradient(145deg,#393939,#181818);border:2px solid #090909;box-shadow:inset 1px 2px 2px #7778,0 3px 0 #070707;font-weight:500}
+#pad button small{display:block;color:#a7a7a7;font-size:9px;line-height:1.2;white-space:nowrap;font-weight:400}
+#pad button.pressed{transform:translateY(2px) scale(.96);background:#555;box-shadow:inset 0 2px 5px #000;border-color:#bbb}
+.dpad{position:absolute;left:4%;top:calc(50% - 78px);width:156px;height:156px;touch-action:none}
+.dpad:before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,#363636,#111);clip-path:polygon(33.333% 0,66.667% 0,66.667% 33.333%,100% 33.333%,100% 66.667%,66.667% 66.667%,66.667% 100%,33.333% 100%,33.333% 66.667%,0 66.667%,0 33.333%,33.333% 33.333%);pointer-events:none}
+.dpad button{width:33.333333%;height:33.333333%;border-radius:8px;font-size:25px!important;z-index:1}
+.dpad [data-control=up]{left:33.333333%;top:0}.dpad [data-control=left]{left:0;top:33.333333%}.dpad [data-control=down]{left:33.333333%;bottom:0}.dpad [data-control=right]{right:0;top:33.333333%}
+.dpad-center{position:absolute;inset:36%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#555,#080808 75%);color:transparent;pointer-events:none;z-index:2}
+.actions{position:absolute;right:4%;top:calc(50% - 90px);width:180px;height:180px}
+.actions button{width:60px;height:60px;border-radius:50%;font-size:27px}
+.actions [data-control=menu]{left:60px;top:0}.actions [data-control=y]{left:0;top:60px}.actions [data-control=confirm]{right:0;top:60px}.actions [data-control=cancel]{left:60px;bottom:0}
+.shoulders{position:absolute;top:9%;width:38%;height:54px;display:flex;justify-content:space-between}
+.shoulders-left{left:8%}.shoulders-right{right:8%}
+#pad .shoulders button{position:relative;width:54px;height:54px;border-radius:50%;font-size:23px}
+#pad .system-button{width:52px;height:52px;border-radius:50%;bottom:13%;font-size:31px}
+#pause{left:4%}#sound{right:4%}
+#pad .system-button small{position:absolute;top:calc(100% + 7px);width:70px;left:50%;transform:translateX(-50%)}
+.select-start{position:absolute;bottom:13%;left:50%;transform:translateX(-50%);display:flex;gap:16px;height:44px}
+#pad .select-start button{position:relative;width:68px;height:44px;border-radius:22px;font-size:11px;letter-spacing:.4px}
+#pad .select-start small{font-size:9px;margin-top:3px}.checker{display:block;width:28px;height:28px;margin:auto;background:conic-gradient(#a4a4a4 25%,#242424 0 50%,#a4a4a4 0 75%,#242424 0);background-size:14px 14px}
+@media(orientation:landscape){
+ .playing main{justify-content:center}
+ .playing #screen{width:min(calc(100% - 384px),calc(var(--play-height)*4/3));max-height:100%}
+ .playing #play{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
+ .playing #pad{pointer-events:none;background:transparent;border:0}
+ .playing .dpad,.playing .actions,.playing .shoulders button,.playing .system-button,.playing .select-start button{pointer-events:auto}
+ .playing .dpad{left:10px;top:calc(50% - 78px);width:156px;height:156px}
+ .playing .actions{right:10px;top:calc(50% - 90px)}
+ .playing .shoulders{top:12px;width:144px;height:50px}
+ .playing .shoulders-left{left:16px}.playing .shoulders-right{right:16px;flex-direction:row-reverse}
+ .playing #pad .shoulders button{width:50px;height:50px;font-size:21px}
+ .playing #pad .system-button{bottom:30px;width:44px;height:44px;font-size:27px}
+ .playing #pad .system-button small{width:64px}
+ .playing #pause{left:12px}.playing #sound{right:12px}
+ .playing .select-start{inset:0;transform:none;display:block;height:auto;pointer-events:none}
+ .playing #pad .select-start button{position:absolute;bottom:30px;width:76px;height:44px}
+ .playing [data-control=select]{left:80px}.playing [data-control=start]{right:80px}
+}
+/* 실물 패드 연결 시 게임 입력용 가상 패드를 숨기고 화면을 확장한다. */
+.playing.physical-pad main{justify-content:center}
+.playing.physical-pad #screen{width:min(100%,calc(var(--play-height)*4/3));max-height:100%}
+.playing.physical-pad #play{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
+.playing.physical-pad #pad{background:transparent;border:0;pointer-events:none}
+.playing.physical-pad #pad>.dpad,.playing.physical-pad #pad>.actions,.playing.physical-pad #pad>.shoulders,.playing.physical-pad #pad>.select-start{display:none}
+.playing.physical-pad #pad>.system-button{pointer-events:auto;bottom:30px;opacity:.7}

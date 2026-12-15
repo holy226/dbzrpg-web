@@ -1,5 +1,29 @@
 import {it,expect,vi} from 'vitest';
-import {directionsAt,DirectionSlide,InputMux} from './controls';
+import {directionsAt,DirectionSlide,InputMux,controls,syncGamepads} from './controls';
+
+it('B와 START의 같은 취소 입력은 마지막 물리 버튼을 놓을 때 해제하며 연결 해제도 정리한다',()=>{
+  const events:unknown[]=[];const mux=new InputMux((b,d)=>events.push([b,d]));
+  const pad={mapping:'standard' as const,buttons:Array.from({length:16},()=>({pressed:false,touched:false,value:0})),axes:[0,0]};
+  (pad.buttons[0] as {pressed:boolean}).pressed=true;expect(syncGamepads([pad],mux).connected).toBe(true);
+  (pad.buttons[9] as {pressed:boolean}).pressed=true;syncGamepads([pad],mux);
+  (pad.buttons[0] as {pressed:boolean}).pressed=false;syncGamepads([pad],mux);expect(events).toEqual([['b',true]]);
+  syncGamepads([],mux);expect(events).toEqual([['b',true],['b',false]]);
+});
+it('비표준 패드는 가상 패드를 숨기거나 게임 입력을 보내지 않는다',()=>{
+  const events:unknown[]=[];const mux=new InputMux((b,d)=>events.push([b,d]));
+  expect(syncGamepads([{mapping:'',buttons:[{pressed:true,touched:true,value:1}],axes:[1,1]}],mux).connected).toBe(false);expect(events).toEqual([]);
+});
+
+it.each([[1,'a'],[0,'b'],[3,'y'],[2,'l3'],[4,'l'],[5,'r'],[6,'x'],[7,'r3'],[8,'r3'],[9,'b'],[12,'up'],[13,'down'],[14,'left'],[15,'right']])('FlipPad 물리 버튼 %s는 지정된 RGSS 입력을 전달한다', (index,want)=>{
+  const events:unknown[]=[];const mux=new InputMux((b,d)=>events.push([b,d]));
+  const pad={mapping:'standard' as const,buttons:Array.from({length:16},(_,i)=>({pressed:i===index,touched:i===index,value:i===index?1:0})),axes:[0,0]};
+  syncGamepads([pad],mux);syncGamepads([],mux);
+  expect(events).toEqual([[want,true],[want,false]]);
+});
+it('START는 취소, SELECT는 보조 Z이며 결정으로 오작동하지 않는다',()=>{
+  expect(controls.start.retro).toBe('b');
+  expect(controls.select.retro).toBe('r3');
+});
 
 const rect={left:10,top:20,width:180,height:180};
 it('방향 영역의 빈틈과 모서리도 8방향으로 처리하고 중심은 중립이다',()=>{

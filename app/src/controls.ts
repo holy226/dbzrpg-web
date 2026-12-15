@@ -1,16 +1,27 @@
 export const controls = {
   up:{retro:'up',rgss:'UP',label:'↑'},down:{retro:'down',rgss:'DOWN',label:'↓'},left:{retro:'left',rgss:'LEFT',label:'←'},right:{retro:'right',rgss:'RIGHT',label:'→'},
   confirm:{retro:'a',rgss:'C',label:'결정'},cancel:{retro:'b',rgss:'B',label:'취소/메뉴'},fast:{retro:'x',rgss:'A',label:'대시'},menu:{retro:'y',rgss:'X',label:'스카우터·정보(X)'},
-  y:{retro:'l3',rgss:'Y',label:'전환(Y)'},z:{retro:'r3',rgss:'Z',label:'기타(Z)'},l:{retro:'l',rgss:'L',label:'이전 페이지(L)'},r:{retro:'r',rgss:'R',label:'다음 페이지(R)'},start:{retro:'start',rgss:'ALT',label:'시작(ALT)'}
+  y:{retro:'l3',rgss:'Y',label:'전환'},z:{retro:'r3',rgss:'Z',label:'보조'},l:{retro:'l',rgss:'L',label:'이전'},r:{retro:'r',rgss:'R',label:'다음'},start:{retro:'b',rgss:'B',label:'취소/메뉴'},select:{retro:'r3',rgss:'Z',label:'보조'}
 } as const;
 // local/runner-src/mkxp-z/src/input/input-retro.cpp의 RGSS→RetroPad 기본 대응과 일치한다.
 // 표준 Gamepad API의 물리적 위치 기준. 8BitDo는 표준 모드로 연결한다.
-export const gamepadButtons:Record<number,string>={0:'a',1:'b',2:'y',3:'x',4:'l',5:'r',6:'l2',7:'r2',8:'select',9:'start',10:'l3',11:'r3',12:'up',13:'down',14:'left',15:'right'};
+export const gamepadButtons:Record<number,string>={0:'b',1:'a',2:'l3',3:'y',4:'l',5:'r',6:'x',7:'r3',8:'r3',9:'b',10:'l3',11:'r3',12:'up',13:'down',14:'left',15:'right'};
 export class InputMux {
   private sources=new Map<string,Set<string>>();
   constructor(private send:(button:string,down:boolean)=>void){}
   set(source:string,button:string,down:boolean){const old=this.sources.get(button)??new Set<string>();const before=old.size;if(down)old.add(source);else old.delete(source);this.sources.set(button,old);if(!before && old.size)this.send(button,true);if(before && !old.size)this.send(button,false);}
   clear(){for(const [b,s] of this.sources)if(s.size)this.send(b,false);this.sources.clear();}
+}
+export function syncGamepads(pads:readonly (Pick<Gamepad,'mapping'|'buttons'|'axes'>|null)[],mux:InputMux){
+  let label='',connected=false;
+  for(let i=0;i<4;i++){
+    const p=pads[i],standard=p?.mapping==='standard';
+    if(p){if(standard)connected=true;label=standard?'게임패드 연결됨':'게임패드: 표준 모드로 연결하세요';}
+    // B/START, R2/SELECT처럼 같은 기능도 물리 버튼별로 해제해야 한다.
+    for(const [n,b]of Object.entries(gamepadButtons))mux.set(`pad:${i}:${n}`,b,!!standard&&!!p?.buttons[+n]?.pressed);
+    for(const [b,a,sign]of [['left',0,-1],['right',0,1],['up',1,-1],['down',1,1]]as const)mux.set(`axis:${i}:${b}`,b,!!standard&&(p?.axes[a]??0)*sign>0.5);
+  }
+  return {label,connected};
 }
 // 한 프레임보다 짧은 탭도 코어가 읽도록 최소 입력 시간을 보장한다.
 export class TouchPulse {
@@ -60,7 +71,7 @@ export class DirectionSlide {
   }
   cancel(){for(const id of this.active.keys())this.release(id);}
 }
-export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string)=>void){
+export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string,connected:boolean)=>void){
   const vibrate=()=>{try{navigator.vibrate?.(8);}catch{/* 진동 미지원 환경도 입력은 유지한다. */}};
   const held=new Map<string,Set<number>>();
   const send=(id:number,b:string,d:boolean)=>{
@@ -86,7 +97,7 @@ export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string
     const release=(e:PointerEvent)=>{pulse.up(e.pointerId);};
     el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
   }
-  let raf=0; const poll=()=>{const pads=navigator.getGamepads?.()??[];let label='';for(let i=0;i<4;i++){const p=pads[i];if(p)label=p.mapping==='standard'?'게임패드 연결됨':'게임패드: 표준 모드로 연결하세요';for(const [n,b]of Object.entries(gamepadButtons))mux.set('pad:'+i,b,!!p && p.mapping==='standard' && !!p.buttons[+n]?.pressed);for(const [b,a,sign]of [['left',0,-1],['right',0,1],['up',1,-1],['down',1,1]]as const)mux.set('axis:'+i,b,!!p && p.mapping==='standard' && (p.axes[a]??0)*sign>0.5);}status(label);raf=requestAnimationFrame(poll);};raf=requestAnimationFrame(poll);
+  let connected=false,raf=0; const poll=()=>{const next=syncGamepads(navigator.getGamepads?.()??[],mux);if(next.connected&&!connected){pulse.cancel();slide.cancel();pointers.clear();}connected=next.connected;status(next.label,connected);raf=requestAnimationFrame(poll);};raf=requestAnimationFrame(poll);
   const clear=()=>{pulse.cancel();slide.cancel();pointers.clear();held.clear();mux.clear();root.querySelectorAll('.pressed').forEach(e=>{e.classList.remove('pressed');e.setAttribute('aria-pressed','false');});};
   window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);clear();}else{cancelAnimationFrame(raf);raf=requestAnimationFrame(poll);}});
 }

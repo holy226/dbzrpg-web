@@ -7,6 +7,7 @@ class Context extends EventTarget {
   blocked=false;
   pending=false;
   async resume(){this.attempts++;if(this.blocked)throw Error('gesture required');if(this.pending)return new Promise<void>(()=>{});this.state='running';}
+  async suspend(){this.state='suspended';}
   close(){this.state='closed';this.dispatchEvent(new Event('statechange'));}
 }
 let host:EventTarget&{AudioContext:typeof Context;webkitAudioContext?:typeof Context};
@@ -17,6 +18,29 @@ beforeEach(()=>{
 });
 afterEach(()=>vi.unstubAllGlobals());
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
+
+it('음소거를 복귀와 패드 터치가 해제하지 않고 다시 켜면 실제 컨텍스트를 재개한다',async()=>{
+  const {trackAudio,wakeAudio,setAudioMuted}=await import('./audio');trackAudio();const a=new host.AudioContext();await wakeAudio();
+  await setAudioMuted(true);expect(a.state).toBe('suspended');
+  host.dispatchEvent(new Event('focus'));doc.dispatchEvent(new Event('pointerdown'));await settle();expect(a.state).toBe('suspended');
+  const late=new host.AudioContext();await settle();expect(late.state).toBe('suspended');
+  await setAudioMuted(false);expect([a.state,late.state]).toEqual(['running','running']);
+});
+it('음소거 중 running으로 새로 생성된 컨텍스트도 즉시 중단한다',async()=>{
+  host.AudioContext=class extends Context{state='running';};
+  const {trackAudio,setAudioMuted}=await import('./audio');trackAudio();await setAudioMuted(true);
+  const a=new host.AudioContext();await settle();expect(a.state).toBe('suspended');
+});
+it('진행 중인 자동 복구가 음소거 뒤 완료되어도 다시 중단한다',async()=>{
+  const {trackAudio,wakeAudio,setAudioMuted}=await import('./audio');trackAudio();const a=new host.AudioContext();
+  let finish!:()=>void;a.resume=()=>new Promise<void>(resolve=>{finish=()=>{a.state='running';resolve();};});
+  const pending=wakeAudio();await setAudioMuted(true);finish();await pending;expect(a.state).toBe('suspended');
+});
+it('실행기가 컨텍스트 resume을 직접 반복 호출해도 사용자 음소거를 유지한다',async()=>{
+  const {trackAudio,wakeAudio,setAudioMuted}=await import('./audio');trackAudio();const a=new host.AudioContext();await wakeAudio();await setAudioMuted(true);
+  await a.resume();await a.resume();expect(a.state).toBe('suspended');
+  await setAudioMuted(false);expect(a.state).toBe('running');
+});
 
 it('실행기 생성자·별칭을 한 번 감싸고 활성화 뒤 생성된 컨텍스트도 재개한다',async()=>{
   const {trackAudio,wakeAudio}=await import('./audio');trackAudio();const tracked=host.AudioContext;trackAudio();expect(host.AudioContext).toBe(tracked);

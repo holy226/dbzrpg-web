@@ -72,7 +72,7 @@ describe('조작과 저장 경로', () => {
     expect(controls.menu).toMatchObject({retro:'y',rgss:'X'});
     expect(controls.fast).toMatchObject({retro:'x',rgss:'A'});
     expect(controls.y.retro).toBe('l3'); expect(controls.z.retro).toBe('r3');
-    expect(gamepadButtons[0]).toBe('a'); expect(gamepadButtons[3]).toBe('x');
+    expect(gamepadButtons[0]).toBe('b'); expect(gamepadButtons[3]).toBe('y');
   });
   it('두 입력원이 누른 버튼은 마지막 해제까지 유지한다', () => {
     const events: string[] = []; const mux = new InputMux((b,d) => events.push(`${b}:${d}`));
