@@ -21,23 +21,45 @@
 .select-start{position:absolute;bottom:13%;left:50%;transform:translateX(-50%);display:flex;gap:16px;height:44px}
 #pad .select-start button{position:relative;width:68px;height:44px;border-radius:22px;font-size:11px;letter-spacing:.4px}
 #pad .select-start small{font-size:9px;margin-top:3px}.checker{display:block;width:28px;height:28px;margin:auto;background:conic-gradient(#a4a4a4 25%,#242424 0 50%,#a4a4a4 0 75%,#242424 0);background-size:14px 14px}
+/* 게임 아래 남은 실제 높이를 기준으로 어깨·방향/동작·시스템 세 줄을 분리한다. */
+.playing #pad{container-type:size;--key:clamp(40px,min(14.5cqw,calc((100cqh - 128px)/3)),64px);--cluster:calc(var(--key)*3);--shoulder-key:clamp(40px,min(12cqw,14cqh),56px)}
+.playing .dpad,.playing .actions{width:var(--cluster);height:var(--cluster);top:calc(50% - var(--cluster)/2 - 8px)}
+.playing .actions button{width:var(--key);height:var(--key);font-size:clamp(18px,calc(var(--key)*.42),27px)}
+.playing .actions [data-control=menu]{left:var(--key);top:0}
+.playing .actions [data-control=y]{left:0;top:var(--key)}
+.playing .actions [data-control=confirm]{right:0;top:var(--key)}
+.playing .actions [data-control=cancel]{left:var(--key);bottom:0}
+.playing .shoulders{top:8px;width:calc(var(--cluster) - 16px);height:var(--shoulder-key)}
+.playing .shoulders-left{left:calc(4% + 8px)}
+.playing .shoulders-right{right:calc(4% + 8px)}
+.playing #pad .shoulders button{width:var(--shoulder-key);height:var(--shoulder-key);font-size:21px}
+.playing #pad .system-button{width:44px;height:44px;bottom:24px;font-size:27px}
+.playing #pad .system-button small{top:calc(100% + 3px)}
+.playing .select-start{bottom:24px;gap:12px}
+/* 주소창으로 세로 높이가 줄어들면 키 크기를 유지하고 줄 사이 여백부터 줄인다. */
+@media(orientation:portrait){
+ @container (max-height:248px){
+  .playing .shoulders{top:0}
+  .playing .dpad,.playing .actions{top:calc(50% - var(--cluster)/2 - 10px)}
+  .playing #pad .system-button,.playing .select-start{bottom:16px}
+ }
+}
 @media(orientation:landscape){
- .playing main{justify-content:center}
- .playing #screen{width:min(calc(100% - 384px),calc(var(--play-height)*4/3));max-height:100%}
+ /* 높이 전체의 게임을 우선하되, 44px 키 세 칸과 안쪽 간격은 확보한다. */
+ .playing main{--side-space:clamp(140px,calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--play-height)*4/3)/2),190px);justify-content:center}
+ .playing #screen{width:min(calc(100% - var(--side-space)*2),calc(var(--play-height)*4/3));max-height:100%}
  .playing #play{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
- .playing #pad{pointer-events:none;background:transparent;border:0}
+ .playing #pad{--key:clamp(44px,calc((var(--side-space) - 16px)/3),56px);--shoulder-key:44px;pointer-events:none;background:transparent;border:0}
  .playing .dpad,.playing .actions,.playing .shoulders button,.playing .system-button,.playing .select-start button{pointer-events:auto}
- .playing .dpad{left:10px;top:calc(50% - 78px);width:156px;height:156px}
- .playing .actions{right:10px;top:calc(50% - 90px)}
- .playing .shoulders{top:12px;width:144px;height:50px}
- .playing .shoulders-left{left:16px}.playing .shoulders-right{right:16px;flex-direction:row-reverse}
- .playing #pad .shoulders button{width:50px;height:50px;font-size:21px}
- .playing #pad .system-button{bottom:30px;width:44px;height:44px;font-size:27px}
+ .playing .dpad{left:calc((var(--side-space) - var(--cluster))/2);top:calc(50% - var(--cluster)/2)}
+ .playing .actions{right:calc((var(--side-space) - var(--cluster))/2);top:calc(50% - var(--cluster)/2)}
+ .playing .shoulders{top:12px;width:calc(var(--side-space) - 24px);height:44px}
+ .playing .shoulders-left{left:12px}.playing .shoulders-right{right:12px;flex-direction:row-reverse}
  .playing #pad .system-button small{width:64px}
- .playing #pause{left:12px}.playing #sound{right:12px}
+ .playing #pause{left:10px}.playing #sound{right:10px}
  .playing .select-start{inset:0;transform:none;display:block;height:auto;pointer-events:none}
- .playing #pad .select-start button{position:absolute;bottom:30px;width:76px;height:44px}
- .playing [data-control=select]{left:80px}.playing [data-control=start]{right:80px}
+ .playing #pad .select-start button{position:absolute;bottom:24px;width:68px;height:44px}
+ .playing [data-control=select]{left:calc(var(--side-space) - 76px)}.playing [data-control=start]{right:calc(var(--side-space) - 76px)}
 }
 /* 실물 패드 연결 시 게임 입력용 가상 패드를 숨기고 화면을 확장한다. */
 .playing.physical-pad main{justify-content:center}

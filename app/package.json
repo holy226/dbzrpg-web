@@ -7,6 +7,8 @@
     "dev": "vite --host 127.0.0.1 --port 8792",
     "build": "node scripts/build.mjs",
     "test": "vitest run --pool threads",
+    "test:layout": "node ../tools/test-lane-layout.mjs",
+    "test:update": "node ../tools/test-lane-update.mjs",
     "typecheck": "tsc -p tsconfig.json"
   },
   "keywords": [],
