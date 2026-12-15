@@ -27,7 +27,7 @@ it('그림자는 기본 끔이며 두 품질 모두 기존 preload 뒤에 정책
   expect(normalizeTextShadow(undefined)).toBe(false);expect(normalizeTextShadow('true')).toBe(false);expect(normalizeTextShadow(true)).toBe(true);
   for(const quality of ['high','basic'] as const){
     const off=displayConfig({preloadScript:['keep.rb',SHADOW_PATH,SHADOW_PATH]},quality);
-    expect(off.webTextShadow).toBe(false);expect(off.preloadScript).toEqual(['keep.rb',SHADOW_PATH]);
+    expect(off.webTextShadow).toBe(false);expect(off.preloadScript).toEqual(['keep.rb',SHADOW_PATH,'Web/data_cache.rb','Web/performance.rb']);
     expect(displayConfig(off,quality,true).webTextShadow).toBe(true);
   }
   expect(shadowPatch(false)).toContain('ENABLED = false');expect(shadowPatch(true)).toContain('ENABLED = true');

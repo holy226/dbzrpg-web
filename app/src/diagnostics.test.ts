@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { Diagnostics } from './diagnostics';
+it('실행기 성능 로그를 받아 진단에 노출하고 새 실행에서 초기화한다',()=>{
+ vi.useFakeTimers();const d=new Diagnostics();d.runner('printErr','[mkxp-z stdout] [WP_FRAME]\t60\t2000\tScene_Map');
+ expect(d.performance.sample?.fps).toBe(30);d.begin();expect(d.performance.sample).toBeUndefined();
+});
 afterEach(()=>vi.useRealTimers());
 it('여러 줄과 순환 객체도 기록하고 최근 400줄만 보존한다',()=>{
   const d=new Diagnostics(); const circular:any={};circular.self=circular;

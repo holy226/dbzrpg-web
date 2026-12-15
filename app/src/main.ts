@@ -34,8 +34,9 @@ $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" 
 <div class="select-start">${['select','start'].map(button).join('')}</div>
 <button id="sound" class="system-button" aria-label="소리 끄기" aria-pressed="false"><span class="checker" aria-hidden="true"></span><small>소리 켜짐</small></button>
 </div><span id="gamepad" class="muted"></span></section>
+<aside id="performance-suggestion" class="card" hidden role="status"><p>글자 화질을 기본으로 낮출까요?</p><p>느린 화면이 계속되고 있습니다. 변경은 다음 실행부터 적용됩니다.</p><button id="performance-accept">기본으로 예약</button><button id="performance-dismiss">이번 실행은 유지</button><span id="performance-result"></span></aside>
 <p id="status" role="status" aria-live="polite"></p>
-<details id="diagnostics"><summary>진단 기록 <span id="diagnostic-count"></span></summary><button id="close-diagnostics" type="button">닫기</button><p id="diagnostic-phase" role="status"></p><p id="diagnostic-notice" role="alert" hidden></p><p><small>최근 400줄을 이 화면에만 보관합니다. 검은 화면이면 복사해서 전달해 주세요.</small></p><button id="copy-diagnostics" type="button">복사</button><span id="copy-status" role="status"></span><textarea id="diagnostic-log" readonly aria-label="진단 기록 내용" spellcheck="false"></textarea></details>
+<details id="diagnostics"><summary>진단 기록 <span id="diagnostic-count"></span></summary><button id="close-diagnostics" type="button">닫기</button><p id="diagnostic-performance">FPS · 프레임 시간: 게임 실행 후 측정</p><p id="diagnostic-phase" role="status"></p><p id="diagnostic-notice" role="alert" hidden></p><p><small>최근 400줄을 이 화면에만 보관합니다. 검은 화면이면 복사해서 전달해 주세요.</small></p><button id="copy-diagnostics" type="button">복사</button><span id="copy-status" role="status"></span><textarea id="diagnostic-log" readonly aria-label="진단 기록 내용" spellcheck="false"></textarea></details>
 <details id="help"><summary>오프라인과 저장 안내</summary><p>Safari 공유 → 홈 화면에 추가로 설치하세요. 화면 위의 ‘오프라인 준비 완료’를 확인한 뒤 네트워크를 끄세요. 다시 열 때 게임 시작 버튼을 누르면 소리가 켜집니다.</p><p>게임 안 저장을 사용하세요. 브라우저/앱을 닫고 다시 열어도 저장을 유지합니다. 홈 화면 아이콘 삭제, 사이트 데이터 삭제, 기기 용량 부족 때의 데이터 보존은 보장할 수 없으므로 백업을 내려받으세요.</p><p><a href="./licenses/NOTICE.txt">라이선스 고지</a></p></details>
 <section id="app-updates"><p class="muted">현재 판 <span id="build-version"></span></p><button id="check-update" type="button">새 판 확인 (새로고침)</button><p class="update-message" role="status" aria-live="polite"></p></section></main>
 <aside id="update-banner" role="status" aria-live="polite" hidden><button id="update-notice" type="button">새 버전 있음 — 탭하면 다시 시작</button></aside>
@@ -43,6 +44,9 @@ $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" 
 function button(id:string){const c=controls[id as keyof typeof controls];const symbols:Record<string,string>={l:'L1',fast:'L2',z:'R2',r:'R1',menu:'X',y:'Y',confirm:'A',cancel:'B',select:'SELECT',start:'START'};const label=id==='menu'?'스카우터':id==='cancel'?'취소':c.label;return `<button type="button" data-control="${id}" aria-label="${symbols[id]?symbols[id]+' · ':''}${c.label}" aria-pressed="false"><span>${symbols[id]??c.label}</span>${symbols[id]?`<small>${label}</small>`:''}</button>`;}
 let diagnosticFrame=0;
 diagnostics.subscribe(()=>{if(diagnosticFrame)return;diagnosticFrame=requestAnimationFrame(()=>{diagnosticFrame=0;
+  const perf=diagnostics.performance, sample=perf.sample;
+  if(sample)$('diagnostic-performance').textContent=`${sample.fps.toFixed(1)} FPS · 평균 ${sample.frameMs.toFixed(1)} ms/프레임 · ${sample.scene} (게임 업데이트 완료 간격 · 전환 연출 내부 프레임 제외 · 일시정지 중에는 마지막 값)`;
+  if(perf.shouldSuggest&&running&&activeQuality==='high'&&textQuality==='high')$('performance-suggestion').hidden=false;
   const text=diagnostics.text(),area=$<HTMLTextAreaElement>('diagnostic-log');
   // 기록이 추가되어도 사용자가 복사하려고 선택한 범위를 유지한다.
   const selected=document.activeElement===area,start=area.selectionStart,end=area.selectionEnd,scroll=area.scrollTop;
@@ -60,7 +64,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$<HTMLDetailsElemen
 $('copy-diagnostics').onclick=async()=>{const text=diagnostics.text();try{await navigator.clipboard.writeText(text);$('copy-status').textContent=' 복사했습니다.';}catch(e){diagnostics.log('복사 실패',e);const area=$<HTMLTextAreaElement>('diagnostic-log');area.focus();area.select();area.setSelectionRange(0,area.value.length);$('copy-status').textContent=' 자동 복사가 차단됐습니다. 아래 기록을 길게 눌러 복사해 주세요.';}};
 void recordEnvironment().catch(e=>diagnostics.log('환경 검사 실패',e));
 const runner=new GameRunner(), mux=new InputMux((b,d)=>runner.input(b,d));let busy=false,running=false,starting=false,displayReady=false;
-let textQuality:TextQuality='high';let textShadow=false;
+let activeQuality:TextQuality='high';let textQuality:TextQuality='high';let textShadow=false;
 const status=(s:string)=>{$('status').textContent=s;};
 const buildVersion=import.meta.env.VITE_APP_BUILD_VERSION??'dev';
 $('build-version').textContent=buildVersion;$('build-version-menu').textContent=buildVersion;
@@ -97,10 +101,17 @@ async function prepareSavedGame(){
 }
 $('text-quality').addEventListener('change',async()=>{
   const select=$<HTMLSelectElement>('text-quality'),next=normalizeTextQuality(select.value);select.disabled=true;
-  try{await put(TEXT_QUALITY_KEY,next);textQuality=next;$('text-quality-note').textContent='글자: '+(next==='high'?'고화질':'기본')+' · 다음 실행부터 적용됩니다. 게임 안에서 저장한 뒤 페이지를 다시 열어 주세요.';}
+  try{await put(TEXT_QUALITY_KEY,next);textQuality=next;if(next==='basic')$('performance-suggestion').hidden=true;$('text-quality-note').textContent='글자: '+(next==='high'?'고화질':'기본')+' · 다음 실행부터 적용됩니다. 게임 안에서 저장한 뒤 페이지를 다시 열어 주세요.';}
   catch(e){select.value=textQuality;$('text-quality-note').textContent='설정 저장 실패: '+(e as Error).message;}
   finally{select.disabled=false;}
 });
+$('performance-dismiss').onclick=()=>{diagnostics.performance.dismiss();$('performance-suggestion').hidden=true;};
+$('performance-accept').onclick=async()=>{
+  const button=$<HTMLButtonElement>('performance-accept');button.disabled=true;
+  try{await put(TEXT_QUALITY_KEY,'basic');textQuality='basic';$<HTMLSelectElement>('text-quality').value='basic';$('text-quality-note').textContent='글자: 기본 · 다음 실행부터 적용됩니다. 게임 안에서 저장한 뒤 페이지를 다시 열어 주세요.';diagnostics.performance.dismiss();$('performance-suggestion').hidden=true;}
+  catch(e){$('performance-result').textContent='설정 저장 실패: '+(e as Error).message;}
+  finally{button.disabled=false;}
+};
 $('text-shadow').addEventListener('change',async()=>{
   const select=$<HTMLSelectElement>('text-shadow'),next=select.value==='on';select.disabled=true;
   try{await put(TEXT_SHADOW_KEY,next);textShadow=next;$('text-shadow-note').textContent='글자 그림자: '+(next?'켬':'끔')+' · 다음 실행부터 적용됩니다. 게임 안에서 저장한 뒤 페이지를 다시 열어 주세요.';}
@@ -114,7 +125,7 @@ async function importGame(data:Record<string,unknown>){if(busy)return;busy=true;
 $('zip-form').addEventListener('submit',e=>{e.preventDefault();const original=$<HTMLInputElement>('original').files?.[0],patch=$<HTMLInputElement>('patch').files?.[0],password=$<HTMLInputElement>('password').value;$<HTMLInputElement>('password').value='';if(original&&patch)void importGame({original,patch,password});});
 $('bundle').addEventListener('change',()=>{const bundle=$<HTMLInputElement>('bundle').files?.[0];if(bundle)void importGame({bundle});});
 $('replace').onclick=()=>{$('setup').hidden=false;$('ready').hidden=true;};
-$('start').onclick=async()=>{if(running||starting||busy||!displayReady)return;starting=true;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');await runner.start(game,$<HTMLCanvasElement>('canvas'),await readBundleTextQuality(await gameBlob(game)));running=true;status('');await runner.unlockAudio();}catch(e){running=false;document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}finally{starting=false;}};
+$('start').onclick=async()=>{if(running||starting||busy||!displayReady)return;starting=true;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');activeQuality=await readBundleTextQuality(await gameBlob(game));await runner.start(game,$<HTMLCanvasElement>('canvas'),activeQuality);running=true;status('');await runner.unlockAudio();}catch(e){running=false;document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}finally{starting=false;}};
 let muted=false;
 $('sound').onclick=()=>{muted=!muted;$('sound').setAttribute('aria-pressed',String(muted));$('sound').setAttribute('aria-label',muted?'소리 켜기':'소리 끄기');$('sound').querySelector('small')!.textContent=muted?'소리 꺼짐':'소리 켜짐';void setAudioMuted(muted).catch(e=>status('소리 전환 실패: '+e.message));};
 $('pause').onclick=()=>{mux.clear();runner.pause();$('overlay').hidden=false;};$('resume').onclick=()=>{$('overlay').hidden=true;runner.resume();};

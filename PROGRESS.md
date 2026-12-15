@@ -243,3 +243,17 @@
 - 독립 검토의 시험 성공 조건 지적 2건을 반영해 시작 호출/playing 클래스 대신 캔버스 픽셀·글꼴 준비 로그·오류 안내를 검사한다. 중간 동일 context 연속 실행의 검정 화면 실패는 원인 미확정으로 보존했다(`strict-shared-results.json`). 최종 하네스는 시나리오별 context를 사용한다. 실기 iPhone/PWA와 장시간 반복 실행은 검증하지 않았다.
 - 최종 앱 단위시험 17파일 134개·타입 검사·빌드가 종료 코드 0이다(`unit-final.log`, `typecheck-final.log`, `build-final.log`). 보고서 `REPORT-lane-offline.md`에 변경, 증거, 중간 실패와 한계를 기록했다. 새 Ruby 패치와 DISPLAY_PROFILE 변경은 없다.
 - 최종 브라우저 검증은 분리 재실행을 포함해 5종 모두 통과했다(`verification-summary.json`). 마지막 오프라인 단독 재시험은 종료 코드 0, 자동 이전 완료·실제 게임 프레임 52.8초·오프라인 새 판 안내를 확인했다(`offline-final-results.json`, `browser-offline-final.log`). 단일 전체 명령의 5/5 결과로 표시하지 않는다. 시험 페이지 0개, 추적 게임 자료 0개, 배포 게임 자료 0개, diff 검사 종료 코드 0을 확인했다(`scope-audit.json`). 변경은 미커밋으로 인계하며 이 레인 작업을 종료한다.
+## 레인 성능 — 진행 중 (2026-12-15)
+
+- 현재 worktree `lane/perf`에서만 작업한다. 새 `patches/performance.rb`의 Graphics.update 완료 구간을 진단에 표시하고, 연속 20초 18 FPS 미만의 필드/전투에 다음 실행용 기본 화질 예약을 제안한다. 자동으로 화질을 바꾸지 않는다.
+- 레인2 미커밋 `data_cache.rb`와 실제 엔진 계약 시험을 검토·복사했다. 브라우저 신규 생성, CLI 생성, 기존 묶음 자동 이전에 두 새 preload를 등록했다. `DISPLAY_PROFILE`은 유지했다. 번들 이전 필요.
+- 증거는 `local/feedback/lane-perf/`에 둔다. 초기 시험 묶음의 글꼴 별칭 누락, 자동 입력 누락과 FS 보조 함수 차이에 따른 하네스 실패를 보존하고 보완했다. 기준 실측 `baseline-4`는 타이틀·대사·강제 연습 전투 선택 화면을 완료했다. 공유 GPU 부하가 커 과거 보고서 FPS와 직접 비교하지 않는다.
+- 중간 검증은 앱 137개 시험, 형 검사, 빌드, Python 24개 시험 통과. 짧은 장면 전환에서도 저성능 누적을 끊는 추가 회귀시험은 실패→통과를 확인했다(`reset-red.txt`, `reset-green.txt`). 최종 보고서에 최신 전체 검증과 후보 판정을 남긴다.
+
+## 레인 성능 — 완료 및 인계 (2026-12-15)
+
+- 최종 앱 19파일 138시험, typecheck/build, Python 24시험 통과. 게임 자료 없는 실제 mkxp-z 최소 묶음 시험도 통과했다. 제품 Ruby의 Graphics.update 전달·2초 프레임 집계·장면/공백 reset·상세 계측 꺼짐과 실제 UI의 거절·재실행·수락·IndexedDB 저장·현재 해상도 유지까지 검사했다. 증거: `local/feedback/lane-perf/unit-final.txt`, `typecheck-final.txt`, `build-final.txt`, `python-tests.txt`, `runtime-contract/result.json`, `runtime-contract/diagnostics.png`.
+- 기준/텍스처1배의 타이틀·대사·강제 연습 전투를 완료했다. 텍스처1배의 수치가 높았지만 글자 해상도가 낮아 미채택. 아틀라스1배는 초기화 대기 시간 초과로 유효 수치가 없고 실행 중 빌드 재생성도 있어 미채택. 고화질 배율 2/2/2 유지. 렌더 FPS 개선을 확인했다고 주장하지 않는다. 전후 수치·연산 비용·실패·범위는 `REPORT-lane-perf.md`와 `summary.json`에 기록했다.
+- 로딩 캐시는 네 정확한 경로에 제한해 적용했다. 레인2 원시 수치 여섯 실행을 재집계해 중앙값 1619→1501ms를 대조했고 이 레인에서도 실제 엔진 계약 19개 통과를 확인했다. 이번 레인의 새 전후 측정값으로 혼동하지 않는다. 번들 이전 필요, DISPLAY_PROFILE 유지.
+- 읽기 전용 코드 검토 중요 결함 없음(`review.md`). 게임 자료 Git 추적 없음, local/와 app/dist 무시를 확인했다. Git add는 index.lock 쓰기 거부로 실패해 스테이징·커밋하지 않았다(`git-add.txt`). 다음 단계는 진행하지 않는다.
+- 8814 시험 서버와 자기 시험 context/CDP 연결을 종료했다(`local/feedback/lane-perf/server-stopped.txt`, 각 완료 결과). 작업 폴더와 미커밋 변경은 검토를 위해 보존한다.

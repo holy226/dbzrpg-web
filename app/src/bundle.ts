@@ -8,7 +8,7 @@ import debug from '../../patches/debug_window.rb?raw';
 import font from '../../patches/font.rb?raw';
 import encoding from '../../patches/encoding.rb?raw';
 import numeric from '../../patches/legacy_numeric.rb?raw';
-import {displayConfig,FONT_PATH,FONT_LICENSE_PATH,SHADOW_PATH,shadowPatch,type TextQuality} from './display-profile';
+import {displayConfig,FONT_PATH,FONT_LICENSE_PATH,webPatches,type TextQuality} from './display-profile';
 
 const patchSource=(s:string)=>strToU8(s.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'));
 export function patchedScripts(data:Uint8Array){
@@ -35,7 +35,7 @@ export async function buildBundle(original:Blob,patch:Blob,password:string,write
   const extra:Record<string,Blob>={
     'Game.rgss2a':archive,'Game.ini':new Blob([webIni(iniBytes)]),'Data/ScriptsWeb.rvdata':new Blob([patched]),
     [FONT_PATH]:assets.font,[FONT_LICENSE_PATH]:assets.license,
-    [SHADOW_PATH]:new Blob([shadowPatch(shadow)]),
+    ...Object.fromEntries(Object.entries(webPatches(shadow)).map(([path,source])=>[path,new Blob([source])])),
     'Web/encoding.rb':new Blob([patchSource(encoding)]),'Web/legacy_numeric.rb':new Blob([patchSource(numeric)]),'mkxp.json':new Blob([JSON.stringify(displayConfig(config,quality,shadow),null,2)])
   };
   for(const [name,b]of Object.entries(extra))await writer.add(name,b);await writer.close();progress('묶음 생성 완료');
