@@ -7,6 +7,7 @@ import { ZipReader, StoredZipWriter } from './archive';
 import {diagnostics} from './diagnostics';
 import {recordEnvironment} from './capabilities';
 import {setAudioMuted} from './audio';
+import {createAppUpdater} from './app-update';
 
 diagnostics.install(window);
 
@@ -34,8 +35,10 @@ $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" 
 </div><span id="gamepad" class="muted"></span></section>
 <p id="status" role="status" aria-live="polite"></p>
 <details id="diagnostics"><summary>진단 기록 <span id="diagnostic-count"></span></summary><button id="close-diagnostics" type="button">닫기</button><p id="diagnostic-phase" role="status"></p><p id="diagnostic-notice" role="alert" hidden></p><p><small>최근 400줄을 이 화면에만 보관합니다. 검은 화면이면 복사해서 전달해 주세요.</small></p><button id="copy-diagnostics" type="button">복사</button><span id="copy-status" role="status"></span><textarea id="diagnostic-log" readonly aria-label="진단 기록 내용" spellcheck="false"></textarea></details>
-<details id="help"><summary>오프라인과 저장 안내</summary><p>Safari 공유 → 홈 화면에 추가로 설치하세요. 화면 위의 ‘오프라인 준비 완료’를 확인한 뒤 네트워크를 끄세요. 다시 열 때 게임 시작 버튼을 누르면 소리가 켜집니다.</p><p>게임 안 저장을 사용하세요. 브라우저/앱을 닫고 다시 열어도 저장을 유지합니다. 홈 화면 아이콘 삭제, 사이트 데이터 삭제, 기기 용량 부족 때의 데이터 보존은 보장할 수 없으므로 백업을 내려받으세요.</p><p><a href="./licenses/NOTICE.txt">라이선스 고지</a></p></details></main>
-<div id="overlay" hidden><section class="card"><h2>일시정지</h2><div class="toolbar"><button id="resume" class="primary">게임 계속</button><button id="export">세이브 내보내기</button><button id="open-diagnostics" aria-expanded="false" aria-controls="diagnostics">진단</button></div><label for="restore">세이브 ZIP 가져오기</label><input id="restore" type="file" accept=".zip"><p class="muted">같은 슬롯은 백업 파일로 교체됩니다. 복원한 뒤 페이지를 다시 열어 주세요.</p><p id="save-status" role="status"></p><button id="reload" hidden>저장 완료 · 다시 열기</button></section></div>`;
+<details id="help"><summary>오프라인과 저장 안내</summary><p>Safari 공유 → 홈 화면에 추가로 설치하세요. 화면 위의 ‘오프라인 준비 완료’를 확인한 뒤 네트워크를 끄세요. 다시 열 때 게임 시작 버튼을 누르면 소리가 켜집니다.</p><p>게임 안 저장을 사용하세요. 브라우저/앱을 닫고 다시 열어도 저장을 유지합니다. 홈 화면 아이콘 삭제, 사이트 데이터 삭제, 기기 용량 부족 때의 데이터 보존은 보장할 수 없으므로 백업을 내려받으세요.</p><p><a href="./licenses/NOTICE.txt">라이선스 고지</a></p></details>
+<section id="app-updates"><p class="muted">현재 판 <span id="build-version"></span></p><button id="check-update" type="button">새 판 확인 (새로고침)</button><p class="update-message" role="status" aria-live="polite"></p></section></main>
+<aside id="update-banner" role="status" aria-live="polite" hidden><button id="update-notice" type="button">새 버전 있음 — 탭하면 다시 시작</button></aside>
+<div id="overlay" hidden><section class="card"><h2>일시정지</h2><div class="toolbar"><button id="resume" class="primary">게임 계속</button><button id="export">세이브 내보내기</button><button id="open-diagnostics" aria-expanded="false" aria-controls="diagnostics">진단</button></div><label for="restore">세이브 ZIP 가져오기</label><input id="restore" type="file" accept=".zip"><p class="muted">같은 슬롯은 백업 파일로 교체됩니다. 복원한 뒤 페이지를 다시 열어 주세요.</p><p id="save-status" role="status"></p><button id="reload" hidden>저장 완료 · 다시 열기</button><p class="muted">현재 판 <span id="build-version-menu"></span></p><button id="check-update-menu" type="button">새 판 확인 (새로고침)</button><p class="update-message" role="status" aria-live="polite"></p></section></div>`;
 function button(id:string){const c=controls[id as keyof typeof controls];const symbols:Record<string,string>={l:'L1',fast:'L2',z:'R2',r:'R1',menu:'X',y:'Y',confirm:'A',cancel:'B',select:'SELECT',start:'START'};const label=id==='menu'?'스카우터':id==='cancel'?'취소':c.label;return `<button type="button" data-control="${id}" aria-label="${symbols[id]?symbols[id]+' · ':''}${c.label}" aria-pressed="false"><span>${symbols[id]??c.label}</span>${symbols[id]?`<small>${label}</small>`:''}</button>`;}
 let diagnosticFrame=0;
 diagnostics.subscribe(()=>{if(diagnosticFrame)return;diagnosticFrame=requestAnimationFrame(()=>{diagnosticFrame=0;
@@ -55,8 +58,26 @@ $('diagnostics').addEventListener('toggle',()=>{$('open-diagnostics').setAttribu
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$<HTMLDetailsElement>('diagnostics').open)showDiagnostics(false);});
 $('copy-diagnostics').onclick=async()=>{const text=diagnostics.text();try{await navigator.clipboard.writeText(text);$('copy-status').textContent=' 복사했습니다.';}catch(e){diagnostics.log('복사 실패',e);const area=$<HTMLTextAreaElement>('diagnostic-log');area.focus();area.select();area.setSelectionRange(0,area.value.length);$('copy-status').textContent=' 자동 복사가 차단됐습니다. 아래 기록을 길게 눌러 복사해 주세요.';}};
 void recordEnvironment().catch(e=>diagnostics.log('환경 검사 실패',e));
-const runner=new GameRunner(), mux=new InputMux((b,d)=>runner.input(b,d));let busy=false,running=false;
+const runner=new GameRunner(), mux=new InputMux((b,d)=>runner.input(b,d));let busy=false,running=false,starting=false;
 const status=(s:string)=>{$('status').textContent=s;};
+const buildVersion=import.meta.env.VITE_APP_BUILD_VERSION??'dev';
+$('build-version').textContent=buildVersion;$('build-version-menu').textContent=buildVersion;
+const updateMessage=(text:string)=>document.querySelectorAll('.update-message').forEach(element=>{element.textContent=text;});
+let updateHistory:Storage|undefined;try{updateHistory=window.sessionStorage;}catch{/* 저장소 차단 브라우저도 수동 갱신을 사용할 수 있다. */}
+const updater='serviceWorker'in navigator?createAppUpdater({
+  serviceWorker:navigator.serviceWorker,page:document,version:buildVersion,builtAt:Number(import.meta.env.VITE_APP_BUILD_TIME)||0,history:updateHistory,
+  isPlaying:()=>starting||running,isIsolated:()=>crossOriginIsolated,
+  reload:()=>location.reload(),notify:()=>{$('update-banner').hidden=false;},
+  message:updateMessage,confirm:text=>window.confirm(text),log:error=>diagnostics.log('새 판 확인',error),
+}):undefined;
+const checkUpdate=async()=>{
+  const buttons=[$<HTMLButtonElement>('check-update'),$<HTMLButtonElement>('check-update-menu')];
+  buttons.forEach(button=>{button.disabled=true;});
+  try{if(updater)await updater.check();else updateMessage('이 브라우저는 앱 갱신을 지원하지 않습니다.');}
+  finally{buttons.forEach(button=>{button.disabled=false;});}
+};
+$('check-update').onclick=checkUpdate;$('check-update-menu').onclick=checkUpdate;
+$('update-notice').onclick=()=>updater?.apply();
 bindControls($('pad'),mux,(s,connected)=>{$('gamepad').textContent=s;document.body.classList.toggle('physical-pad',connected);});
 async function refresh(){const game=await activeGame();$('ready').hidden=!game;$('setup').hidden=!!game;if(game)$('game-info').textContent=`${game.label} · ${(game.size/1048576).toFixed(1)} MiB · 이 기기에 보관 중`;}
 async function importGame(data:Record<string,unknown>){if(busy)return;busy=true;$('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=true);try{await navigator.storage.persist?.();const estimate=await navigator.storage.estimate();const required=((data.bundle??data.original)as File).size*1.6;if(estimate.quota && estimate.quota-(estimate.usage??0)<required)throw Error('게임을 보관할 저장 공간이 부족합니다.');
@@ -67,7 +88,7 @@ async function importGame(data:Record<string,unknown>){if(busy)return;busy=true;
 $('zip-form').addEventListener('submit',e=>{e.preventDefault();const original=$<HTMLInputElement>('original').files?.[0],patch=$<HTMLInputElement>('patch').files?.[0],password=$<HTMLInputElement>('password').value;$<HTMLInputElement>('password').value='';if(original&&patch)void importGame({original,patch,password});});
 $('bundle').addEventListener('change',()=>{const bundle=$<HTMLInputElement>('bundle').files?.[0];if(bundle)void importGame({bundle});});
 $('replace').onclick=()=>{$('setup').hidden=false;$('ready').hidden=true;};
-$('start').onclick=async()=>{if(running)return;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');await runner.start(game,$<HTMLCanvasElement>('canvas'));running=true;status('');await runner.unlockAudio();}catch(e){document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}};
+$('start').onclick=async()=>{if(running||starting)return;starting=true;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');await runner.start(game,$<HTMLCanvasElement>('canvas'));running=true;status('');await runner.unlockAudio();}catch(e){running=false;document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}finally{starting=false;}};
 let muted=false;
 $('sound').onclick=()=>{muted=!muted;$('sound').setAttribute('aria-pressed',String(muted));$('sound').setAttribute('aria-label',muted?'소리 켜기':'소리 끄기');$('sound').querySelector('small')!.textContent=muted?'소리 꺼짐':'소리 켜짐';void setAudioMuted(muted).catch(e=>status('소리 전환 실패: '+e.message));};
 $('pause').onclick=()=>{mux.clear();runner.pause();$('overlay').hidden=false;};$('resume').onclick=()=>{$('overlay').hidden=true;runner.resume();};
@@ -75,5 +96,15 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){m
 $('export').onclick=async()=>{try{await runner.flush();const files=await listSaves();if(!Object.keys(files).length)throw Error('게임 안에서 먼저 저장하세요.');const parts:Uint8Array<ArrayBuffer>[]=[];const w=new StoredZipWriter(async b=>{parts.push(b.slice() as Uint8Array<ArrayBuffer>);});for(const [p,b]of Object.entries(files))await w.add(p,b);await w.close();const url=URL.createObjectURL(new Blob(parts,{type:'application/zip'}));const a=document.createElement('a');a.href=url;a.download='dbzrpg-saves-'+new Date().toISOString().slice(0,10)+'.zip';a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);$('save-status').textContent='세이브 백업을 내보냈습니다.';}catch(e){$('save-status').textContent=(e as Error).message;}};
 $('restore').addEventListener('change',async()=>{try{const f=$<HTMLInputElement>('restore').files?.[0];if(!f)return;if(f.size>32*1048576)throw Error('백업 ZIP은 32MiB 이하여야 합니다.');const r=await ZipReader.open(f),files:Record<string,Blob>={};let size=0;for(const e of r.entries){if(!savePath(e.name))throw Error('허용하지 않는 백업 경로: '+e.name);size+=e.size;if(size>32*1048576)throw Error('백업 압축 해제 크기가 너무 큽니다.');files[e.name]=new Blob([await r.read(e) as Uint8Array<ArrayBuffer>]);}if(!Object.keys(files).length)throw Error('백업에 세이브가 없습니다.');await runner.prepareRestore();await restoreSaves(files);$('save-status').textContent='백업을 복원했습니다. 다시 열어 주세요.';$('reload').hidden=false;$<HTMLButtonElement>('resume').disabled=true;}catch(e){runner.cancelRestore();$('save-status').textContent='복원 실패: '+(e as Error).message;}});
 $('reload').onclick=()=>location.reload();
-async function boot(){try{await refresh();if(!('serviceWorker'in navigator))throw Error('이 브라우저는 오프라인 설치를 지원하지 않습니다.');await navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js',{scope:import.meta.env.BASE_URL});await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller){await new Promise<void>(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));location.reload();return;}if(!crossOriginIsolated){status('격리 환경을 적용합니다. 페이지를 다시 열어 주세요.');return;}const channel=new MessageChannel();channel.port1.onmessage=e=>{$('offline').textContent=e.data.ok?'오프라인 준비 완료':'오프라인 준비 실패';if(!e.data.ok)status(e.data.error);};navigator.serviceWorker.controller.postMessage({type:'CACHE_APP'},[channel.port2]);}catch(e){status((e as Error).message);}}
+function checkOfflineReady(){
+  const controller=navigator.serviceWorker.controller;if(!controller||!crossOriginIsolated)return;
+  const channel=new MessageChannel();channel.port1.onmessage=e=>{
+    // 새 제어권을 얻은 뒤 도착한 구 워커의 상태는 표시하지 않는다.
+    if(controller===navigator.serviceWorker.controller){$('offline').textContent=e.data.ok?'오프라인 준비 완료':'오프라인 준비 실패';if(!e.data.ok)status(e.data.error);}
+    channel.port1.close();
+  };
+  controller.postMessage({type:'CACHE_APP'},[channel.port2]);
+}
+if(updater)navigator.serviceWorker.addEventListener('controllerchange',checkOfflineReady);
+async function boot(){try{await refresh();if(!updater)throw Error('이 브라우저는 오프라인 설치를 지원하지 않습니다.');await updater.start(import.meta.env.BASE_URL);await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller){await new Promise<void>(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));}if(!crossOriginIsolated){status('격리 환경을 적용하는 중입니다.');return;}checkOfflineReady();}catch(e){status((e as Error).message);}}
 void boot();

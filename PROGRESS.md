@@ -138,3 +138,21 @@
 - 추가된 시험 음소거 지침을 읽고 이번 레인의 게임 앱에만 음소거를 적용했다. 외부의 `AGENTS.md` 변경과 기존 미추적 작업 지시는 수정·스테이징하지 않는다. 보고서: `REPORT-lane-layout.md`.
 - 최종 요약 `qa-summary.json`: 레이아웃45/45, 실제 게임12배치, 게임/버튼 겹침0, pageErrors 빈 배열, 오류 안내 없음. 최종 대사창과 수정 전후 화면을 직접 확인했다.
 - 지정7개 파일만 `git add`했으나 공용 Git 메타데이터의 `D:/격신프리저2/rpg-web/.git/worktrees/rpg-web-lane4/index.lock` 생성이 Permission denied로 실패했다. 스테이징·커밋은 미완료이며 우회하지 않았다. 보고서에 후속 커밋 명령을 남겼다. 게임 자료 미추적·ignore·diff 공백 검사를 확인했고 이 단계에서 멈춘다.
+
+## lane-update — 앱 즉시 갱신과 수동 새 판 확인 (2026-12-15)
+
+- `tasks/lane-update.md` 전체와 도중 추가된 「새 판 확인 (새로고침)」 요구를 다시 읽었다. 지정 `lane/update` worktree 안에서 작업한다. 참고 구현 `D:/격신프리저2/web/src/update.ts`와 `main.ts`는 읽기만 했다.
+- 수정 전 `npm.cmd test`에서 기존 9개 파일 64개 시험이 통과했다. PowerShell 실행 정책으로 `npm`은 실패해 `npm.cmd`를 사용한다. 계획: `docs/superpowers/plans/2026-12-15-lane-update.md`.
+- 원인: 기존 `sw.js`가 HTML까지 캐시 우선으로 반환하고 설치 후 `skipWaiting`하지 않았다. 페이지에는 복귀 시 update 및 갱신된 controller 대응이 없었다.
+- 페이지 갱신 모듈을 분리해 시작/복귀 갱신, 새 판 알림, 수동 확인, 최신/서버 실패 안내와 재시작 확인을 추가했다. `starting`과 `running`을 모두 보호해 로딩 중 자동 재시작도 막는다.
+- 페이지 동작 8개 실패 시험 후 구현했으며, 새 HTML과 구 워커 설치가 겹칠 때의 반복 재시작 회귀 1개를 추가로 실패 확인 후 수정했다. 페이지 9개 시험·형 검사 통과. 증거: `local/feedback/lane-update/page-red.txt`, `page-install-race-red.txt`, `page-green.txt`.
+- 서비스워커/빌드와 브라우저 A/B 회귀는 분담 구현하고 독립 읽기 전용 검토를 진행 중이다. 새 정책과 반대인 phase2 대기 워커 시험 진입점은 새 lane-update 시험으로 연결했다.
+- 서비스워커 8개·빌드 3개 신규 단위시험도 실패 후 구현해 통과했다. 설치 완료 후 skipWaiting, 3초 탐색 제한·HTTP 실패/오프라인 대체, 이름 고정 파일 재수신, 구 해시 Worker 승계를 확인했다.
+- 독립 검토가 지적한 설치 실패 뒤 버전 방향 오인과 자동 reload 반복을 회귀 시험으로 재현했다. 시작 시 빌드 시각 비교, 세션별 페이지/워커 조합 1회 제한을 추가했다. 페이지 시험은 12개로 늘었으며 전체 12개 파일 87개 시험·형 검사·일반 빌드가 통과했다. 증거: `unit-tests.txt`, `typecheck.txt`, `build.txt`, `page-stale-worker-red.txt`, `page-loop-red.txt`, `review.md`.
+- 첫 실제 브라우저 실행에서는 공용 CDP의 페이지 offline 설정이 SW 갱신 요청까지 막지 않는 것을 서버 요청 기록으로 확인했다. 시험 서버 연결도 끊도록 보완 중이며 최초 실패 증거를 보존한다. Chrome 직접 실행은 spawn EPERM으로 실패해 별도 CDP context 및 해당 context의 AudioContext/media 무음 처리를 사용한다.
+- 브라우저의 캐시 잔존 관측은 워커가 activating인 시점에 검사했을 가능성이 있어 active.state까지 계측한다. 별도로 구 워커의 지연 fetch/CACHE_APP가 삭제된 캐시를 재생성하는 문제를 단위시험으로 확정했다(`retired-cache-red.txt`). 조회에 caches.open을 쓰지 않도록 고치고 제어권 교체 후 오프라인 준비 상태를 새 워커에서 다시 확인한다. 전체 88개 시험이 통과했다.
+- 최종 실제 A/B 브라우저 시험 9/9가 통과했다. 한 번 재열기로 B 화면·제어권, 고정 파일 B 재수신, 구 캐시 제거, 오프라인 B 실행, 복귀/수동 갱신, 시작·실행 중 보호를 확인했다. 6초 지연 탐색은 3,540ms에 캐시로 표시됐다. 증거: `local/feedback/lane-update/results-full.json`과 같은 폴더 스크린숏.
+- 실제 번들 441,422,259바이트를 읽기 전용 경로에서 가져와 실행기 시작 완료 뒤 갱신 취소·수락을 검사했다. 추가 전경 시험도 1/1 통과했으나, 화면은 60초까지 검정이어서 타이틀/필드 플레이는 미확인이다. 증거: `results-gameplay.json`, `running-60s.png`. 공용 CDP가 네이티브 확인창을 자동 종료하므로 확인 응답 경계만 시험 대역을 사용했다. 실제 iPhone/Safari 검증은 하지 못했다.
+- 수동 적용 취소 뒤 ‘받는 중’ 안내가 남는 회귀를 실패 확인 후 수정했다. 최종 단위88개·형 검사·빌드가 통과했다. 일반 빌드 `28f9c18fd5e76c5c`를 지정 Python 정적 서버(8805)로 열어 현재 판·최신 안내·오프라인 준비·격리·활성 워커와 페이지 오류0개를 확인했다. 증거: `unit-tests.txt`, `typecheck.txt`, `build.txt`, `production-smoke.json`, `production-smoke.png`.
+- 한국어 `REPORT-lane-update.md`에 구현, 실패/수정 증거, 첫 도입 전환과 검정 게임 화면·실기기 미검증 한계를 기록했다. 독립 검토의 미해결 Critical/Important는 없다. 게임 자료와 증거는 제외 경로에만 있고 `git diff --check`에서 공백 오류가 없다.
+- 지정14개 파일의 `git add`가 공용 Git 메타데이터 `D:/격신프리저2/rpg-web/.git/worktrees/rpg-web-lane5/index.lock` 생성 권한 부족으로 실패했다(종료128). 스테이징·커밋은 미완료이며 우회하지 않았다. `git-add.txt`에 오류, 보고서에 지휘자용 커밋 명령을 남겼다. 시험 컨텍스트와 8805 서버를 종료했고 파일을 보존한다. EXE/DLL 실행·push·배포·다른 폴더 수정 없이 이 단계에서 멈춘다.
