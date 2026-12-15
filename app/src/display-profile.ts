@@ -1,0 +1,41 @@
+import {ZipReader} from './archive';
+import shadowSource from '../../patches/text_shadow.rb?raw';
+export type TextQuality='high'|'basic';
+export const TEXT_QUALITY_KEY='text-quality';
+export const TEXT_SHADOW_KEY='text-shadow';
+export const SHADOW_PATH='Web/text_shadow.rb';
+export const FONT_PATH='Fonts/NotoSansKR-Regular.ttf';
+export const FONT_LICENSE_PATH='Fonts/OFL-NotoSansKR.txt';
+export const DISPLAY_PROFILE='noto-h2-v2';
+export const FONT_FAMILY='Noto Sans KR';
+export const fontAliases=['UmePlus Gothic','Ume Gothic','Arial','ＭＳ ゴシック','MS Gothic','VL Gothic','Verdana','PixelMplus12','美咲ゴシック','Galmuri11 Regular','Galmuri11','Noto Sans KR Regular'];
+export function normalizeTextQuality(value:unknown):TextQuality{return value==='basic'?'basic':'high';}
+export function normalizeTextShadow(value:unknown):boolean{return value===true;}
+export function shadowPatch(enabled:boolean):string{return shadowSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace('ENABLED = false','ENABLED = '+String(enabled));}
+export function renderSize(quality:TextQuality){return quality==='high'?{width:1280,height:960}:{width:640,height:480};}
+export async function readBundleTextQuality(blob:Blob):Promise<TextQuality>{
+  const reader=await ZipReader.open(blob),entry=reader.entries.find(e=>e.name==='mkxp.json');
+  if(!entry||entry.size>1048576)throw Error('게임 글자 설정을 읽을 수 없습니다. 다시 열어 주세요.');
+  const config=JSON.parse(new TextDecoder().decode(await reader.read(entry)));
+  if(config.enableHires===true){
+    if(config.framebufferScalingFactor!==2)throw Error('게임 글자 설정이 바뀌었습니다. 다시 열어 주세요.');
+    return 'high';
+  }
+  return 'basic';
+}
+export function displayConfig(original:Record<string,unknown>,quality:TextQuality,shadow=false){
+  // 코어의 별칭은 한 번만 치환되므로 모든 이름을 실제 family에 직접 연결한다.
+  const existing=Array.isArray(original.fontSub)?original.fontSub.filter((s):s is string=>typeof s==='string').map(s=>s.split('>')[0]):[];
+  const scale=quality==='high'?2:1;
+  const preloads=Array.isArray(original.preloadScript)?original.preloadScript.filter((s):s is string=>typeof s==='string'):typeof original.preloadScript==='string'?[original.preloadScript]:[];
+  return {...original,enableHires:quality==='high',framebufferScalingFactor:scale,textureScalingFactor:scale,atlasScalingFactor:scale,
+    fontSub:[...new Set([...existing,...fontAliases])].filter(n=>n&&n!==FONT_FAMILY).map(n=>n+'>'+FONT_FAMILY),
+    preloadScript:[...preloads.filter(s=>s!==SHADOW_PATH),SHADOW_PATH],
+    webDisplayProfile:DISPLAY_PROFILE,webTextQuality:quality,webTextShadow:shadow};
+}
+export interface FontAssets {font:Blob;license:Blob}
+export async function fetchFontAssets(base:string):Promise<FontAssets>{
+  const read=async(path:string)=>{const response=await fetch(base+path);if(!response.ok)throw Error('글꼴 파일 읽기 실패: '+path);return response.blob();};
+  const [font,license]=await Promise.all([read('fonts/NotoSansKR-Regular.ttf'),read('licenses/OFL-NotoSansKR.txt')]);
+  return {font,license};
+}

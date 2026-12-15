@@ -1,0 +1,34 @@
+import {expect,it} from 'vitest';
+import {displayConfig,normalizeTextQuality,renderSize,readBundleTextQuality,normalizeTextShadow,SHADOW_PATH,shadowPatch} from './display-profile';
+import {StoredZipWriter} from './archive';
+
+it('기본 고화질은 Noto 직접 별칭과 H2를 사용한다',()=>{
+  const c=displayConfig({fontSub:['Custom>Galmuri11'],windowTitle:'keep'},'high');
+  expect(c).toMatchObject({enableHires:true,framebufferScalingFactor:2,textureScalingFactor:2,atlasScalingFactor:2,windowTitle:'keep'});
+  expect(c.fontSub).toContain('Custom>Noto Sans KR');
+  expect(c.fontSub).toContain('Galmuri11>Noto Sans KR');
+  expect(c.fontSub.every((s:string)=>s.endsWith('>Noto Sans KR'))).toBe(true);
+  expect(normalizeTextQuality(undefined)).toBe('high');
+  expect(normalizeTextQuality('broken')).toBe('high');
+  expect(renderSize('high')).toEqual({width:1280,height:960});
+});
+it('시작 직전에는 다른 탭의 선택값 대신 실제 번들의 배율을 읽는다',async()=>{
+  for(const quality of ['high','basic'] as const){
+    const parts:Uint8Array<ArrayBuffer>[]=[];const w=new StoredZipWriter(async b=>{parts.push(b.slice());});
+    await w.add('mkxp.json',new Blob([JSON.stringify(displayConfig({},quality))]));await w.close();
+    expect(await readBundleTextQuality(new Blob(parts))).toBe(quality);
+  }
+});
+it('기본 모드는 글꼴을 유지하고 내부 배율만 1배로 바꾼다',()=>{
+  expect(displayConfig({},'basic')).toMatchObject({enableHires:false,framebufferScalingFactor:1,textureScalingFactor:1,atlasScalingFactor:1});
+  expect(renderSize('basic')).toEqual({width:640,height:480});
+});
+it('그림자는 기본 끔이며 두 품질 모두 기존 preload 뒤에 정책을 한 번만 넣는다',()=>{
+  expect(normalizeTextShadow(undefined)).toBe(false);expect(normalizeTextShadow('true')).toBe(false);expect(normalizeTextShadow(true)).toBe(true);
+  for(const quality of ['high','basic'] as const){
+    const off=displayConfig({preloadScript:['keep.rb',SHADOW_PATH,SHADOW_PATH]},quality);
+    expect(off.webTextShadow).toBe(false);expect(off.preloadScript).toEqual(['keep.rb',SHADOW_PATH]);
+    expect(displayConfig(off,quality,true).webTextShadow).toBe(true);
+  }
+  expect(shadowPatch(false)).toContain('ENABLED = false');expect(shadowPatch(true)).toContain('ENABLED = true');
+});

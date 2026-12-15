@@ -71,6 +71,14 @@ export class ZipReader {
     if (body.length !== entry.size || crc32(body) !== entry.crc) throw Error('ZIP CRC 오류: 비밀번호 또는 파일을 확인하세요.');
     return body;
   }
+  async storedBlob(entry:ZipEntry){
+    if(entry.method!==0||(entry.flags&1)||entry.packed!==entry.size)throw Error('자동 글꼴 적용에는 무압축 웹용 묶음이 필요합니다.');
+    const h=await bytes(this.blob,entry.offset,entry.offset+30);
+    if(h.length!==30||u32(h)!==0x04034b50||view(h).getUint16(8,true)!==0||(view(h).getUint16(6,true)&1))throw Error('ZIP 로컬 헤더 오류');
+    const start=entry.offset+30+view(h).getUint16(26,true)+view(h).getUint16(28,true);
+    if(start+entry.size>this.blob.size)throw Error('잘린 ZIP 본문');
+    return this.blob.slice(start,start+entry.size);
+  }
   async readTo(entry:ZipEntry,write:(b:Uint8Array)=>Promise<void>,password=''){
     const h=await bytes(this.blob,entry.offset,entry.offset+30);if(h.length!==30||u32(h)!==0x04034b50)throw Error('ZIP 로컬 헤더 오류');
     let pos=entry.offset+30+view(h).getUint16(26,true)+view(h).getUint16(28,true),remaining=entry.packed;
@@ -103,11 +111,12 @@ export class StoredZipWriter {
   private offset = 0; private central: Uint8Array[] = []; private names = new Set<string>();
   constructor(private write: (b: Uint8Array) => Promise<void>) {}
   private async emit(b: Uint8Array) { await this.write(b); this.offset += b.length; }
-  async add(name: string, blob: Blob) {
+  async add(name: string, blob: Blob, expectedCrc?:number) {
     name = safePath(name); if (this.names.has(name.toLowerCase())) throw Error('출력 중복 경로'); this.names.add(name.toLowerCase());
     let crc = 0xffffffff;
     for (let p=0;p<blob.size;p+=1048576) crc=crcUpdate(crc,await bytes(blob,p,p+1048576));
     crc = (crc^0xffffffff)>>>0;
+    if(expectedCrc!==undefined&&crc!==expectedCrc)throw Error('ZIP CRC 오류: '+name);
     // 코어가 중첩 RGSSAD를 탐색하므로 로컬 헤더에도 길이와 CRC를 확정한다.
     const raw = encoder.encode(name), start = this.offset, local = new Uint8Array(30+raw.length), v = view(local);
     v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(12,23585,true);v.setUint32(14,crc,true);v.setUint32(18,blob.size,true);v.setUint32(22,blob.size,true);v.setUint16(26,raw.length,true);local.set(raw,30);await this.emit(local);

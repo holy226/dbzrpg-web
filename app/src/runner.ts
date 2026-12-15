@@ -2,6 +2,7 @@ import { Nostalgist } from 'nostalgist';
 import {trackAudio,wakeAudio}from './audio';
 import {diagnostics} from './diagnostics';
 import {canMountOpfs,probeSyncAccess} from './capabilities';
+import {renderSize,type TextQuality} from './display-profile';
 import { type GameRecord, directory, gameBlob, opfsRoot, listSaves, restoreSaves, savePath } from './storage';
 const MOUNT='/nostalgist/persistent';
 export class GameRunner {
@@ -10,7 +11,7 @@ export class GameRunner {
   private timer?:ReturnType<typeof setInterval>;
   private restoring=false;
   private flushQueue:Promise<void>=Promise.resolve();
-  async start(record:GameRecord,canvas:HTMLCanvasElement){
+  async start(record:GameRecord,canvas:HTMLCanvasElement,quality:TextQuality='high'){
     diagnostics.begin();
     try{
     trackAudio();
@@ -23,13 +24,16 @@ export class GameRunner {
     canvas.addEventListener('webglcontextlost',()=>diagnostics.fail('WebGL 컨텍스트를 잃었습니다. 페이지를 다시 열어 주세요.'));
     if(useOpfs)for(const p of ['saves/mkxp-z','states/mkxp-z','system/mkxp-z'])await directory(root!,p);
     const base=new URL(import.meta.env.BASE_URL,location.href);
+    const size=renderSize(quality);
+    const version=import.meta.env.VITE_APP_BUILD_VERSION;
+    const runnerScript=version?`runner/mkxp-z_libretro.${version}.js`:'runner/mkxp-z_libretro.js';
     diagnostics.stage(useOpfs?'실행기 받는 중 · OPFS 직접 실행…':'게임을 메모리로 읽는 중…');
     const rom=useOpfs?undefined:{fileName:'dbzrpg.mkxpz',fileContent:await gameBlob(record)};
     diagnostics.stage('실행기 받는 중 · WASM/워커 초기화 대기…');
     this.instance=await Nostalgist.prepare({
-      core:{name:'mkxp-z',js:new URL('runner/mkxp-z_libretro.js',base).href,wasm:new URL('runner/mkxp-z_libretro.wasm',base).href},
-      rom,element:canvas,size:{width:640,height:480},
-      emscriptenModule:{noExitRuntime:true,preRun:[(module:any)=>{diagnostics.stage('실행기 초기화 중 · 파일 시스템 준비…');if(useOpfs)module.ENV.OPFS_MOUNT=MOUNT;}],
+      core:{name:'mkxp-z',js:new URL(runnerScript,base).href,wasm:new URL('runner/mkxp-z_libretro.wasm',base).href},
+      rom,element:canvas,size,
+      emscriptenModule:{webCanvasWidth:size.width,webCanvasHeight:size.height,noExitRuntime:true,preRun:[(module:any)=>{diagnostics.stage('실행기 초기화 중 · 파일 시스템 준비…');if(useOpfs)module.ENV.OPFS_MOUNT=MOUNT;}],
         print:(...s:unknown[])=>diagnostics.runner('print',...s),printErr:(...s:unknown[])=>diagnostics.runner('printErr',...s),
         onAbort:(reason:unknown)=>diagnostics.fail(reason),onExit:(code:number)=>diagnostics.fail('실행기가 종료되었습니다: '+code),
         onRuntimeInitialized:()=>diagnostics.stage('WASM 초기화 완료 · 게임 파일 준비 중…'),

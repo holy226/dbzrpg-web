@@ -11,3 +11,8 @@ phase7 결론(REPORT-phase7.md): **H2(enableHires, scaling 2.0) + Noto Sans KR R
 5. 검증: 실제 게임 타이틀→대사→옵션 화면 캡처(390×844 DPR3)와 메모리·FPS. 기존 사용자 시나리오(예전 번들+세이브가 있는 OPFS 상태에서 새 앱 열기 → 자동 적용 → 세이브 유지)를 자동 시험. `cd app && npm test && npm run build` 통과.
 6. 보고서 REPORT-phase8.md. 커밋이 안 되면 그대로 두면 지휘자가 커밋.
 - 시험 크롬 음소거, 자산·폰트 원본(Windows Fonts 사본) 커밋 금지 — 단 배포에 넣을 OFL 서브셋 폰트는 app/public/fonts 에 커밋 가능.
+
+## 추가 (사용자 결정: "그림자 끄기")
+- 글자 그림자 기본 **끔**: `Font.default_shadow = false` 및 게임 스크립트가 개별로 `font.shadow = true` 하는 곳도 웹 패치에서 끔(Font#shadow= 가로채기). 고화질/기본 모두 적용.
+- ★ 메뉴에 「글자 그림자: 끔/켬」 전환(기본 끔).
+- 캡처로 그림자 없는 것 확인(글자 확대 크롭).

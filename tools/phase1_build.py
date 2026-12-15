@@ -210,20 +210,30 @@ def validate_output(game, kopatch, output):
 
 
 def font_substitutions():
-    # libretro getFont? FreeType family? regular/other ??? ????.
+    # 별칭은 한 번만 치환되므로 FreeType의 실제 family로 바로 연결한다.
     aliases = ['UmePlus Gothic', 'Ume Gothic', 'Arial', '\uff2d\uff33 \u30b4\u30b7\u30c3\u30af',
                'MS Gothic', 'VL Gothic', 'Verdana', 'PixelMplus12', '\u7f8e\u54b2\u30b4\u30b7\u30c3\u30af',
-               'Galmuri11 Regular']
-    return [name + '>Galmuri11' for name in aliases]
+               'Galmuri11 Regular', 'Galmuri11', 'Noto Sans KR Regular']
+    return [name + '>Noto Sans KR' for name in aliases]
 
 
 def encoding_preload():
-    return ['Web/encoding.rb', 'Web/legacy_numeric.rb'], {
+    return ['Web/encoding.rb', 'Web/legacy_numeric.rb', 'Web/text_shadow.rb'], {
         'Web/encoding.rb': ROOT / 'patches/encoding.rb',
-        'Web/legacy_numeric.rb': ROOT / 'patches/legacy_numeric.rb'}
+        'Web/legacy_numeric.rb': ROOT / 'patches/legacy_numeric.rb',
+        'Web/text_shadow.rb': ROOT / 'patches/text_shadow.rb'}
 
 
-def build_bundle(game, kopatch, output):
+def text_shadow_patch(enabled=False):
+    source = (ROOT / 'patches/text_shadow.rb').read_text(encoding='utf-8-sig')
+    if source.count('ENABLED = false') != 1:
+        raise ValueError('Unexpected text shadow template')
+    if enabled:
+        source = source.replace('ENABLED = false', 'ENABLED = true')
+    return source.encode('utf-8')
+
+
+def build_bundle(game, kopatch, output, text_shadow=False):
     game, kopatch, output = Path(game).resolve(), Path(kopatch).resolve(), Path(output).resolve()
     validate_output(game, kopatch, output)
     protected = [kopatch / 'Game.rgss2a', kopatch / 'Game.ini',
@@ -255,13 +265,17 @@ def build_bundle(game, kopatch, output):
     add('Game.rgss2a', kopatch / 'Game.rgss2a')
     add('Game.ini', web_ini((kopatch / 'Game.ini').read_bytes()))
     add('Data/ScriptsWeb.rvdata', patched)
-    add('Fonts/Galmuri11.ttf', ROOT / 'vendor/fonts/Galmuri11.ttf')
-    add('Fonts/OFL-Galmuri.txt', ROOT / 'vendor/fonts/OFL-Galmuri.txt')
+    add('Fonts/NotoSansKR-Regular.ttf', ROOT / 'app/public/fonts/NotoSansKR-Regular.ttf')
+    add('Fonts/OFL-NotoSansKR.txt', ROOT / 'app/public/licenses/OFL-NotoSansKR.txt')
     preload_names, preload_files = encoding_preload()
     for name, source in preload_files.items():
-        add(name, source.read_text(encoding='utf-8-sig').encode('utf-8'))
+        add(name, text_shadow_patch(text_shadow) if name == 'Web/text_shadow.rb'
+            else source.read_text(encoding='utf-8-sig').encode('utf-8'))
     config = {'preloadScript': preload_names, 'rgssVersion': 2, 'syntaxTransform': 2, 'defScreenW': 640, 'defScreenH': 480,
               'windowTitle': 'DBZRPG-KO-Web-v1', 'fontKerning': False,
+              'enableHires': True, 'textureScalingFactor': 2.0,
+              'framebufferScalingFactor': 2.0, 'atlasScalingFactor': 2.0,
+              'webDisplayProfile': 'noto-h2-v2', 'webTextQuality': 'high', 'webTextShadow': bool(text_shadow),
               'fontSub': font_substitutions()}
     add('mkxp.json', json.dumps(config, ensure_ascii=False, indent=2).encode('utf-8'))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -312,8 +326,9 @@ def main():
     parser.add_argument('--game', type=Path, default=ROOT / 'local/game/DragonBallZ_RPG_Ver1.072')
     parser.add_argument('--kopatch', type=Path, default=ROOT / 'local/kopatch')
     parser.add_argument('--output', type=Path, default=ROOT / 'local/runner/aeth/aetherion.mkxpz')
+    parser.add_argument('--text-shadow', action='store_true', help='글자 그림자 켜기 (기본값: 끔)')
     args = parser.parse_args()
-    result = build_bundle(args.game, args.kopatch, args.output)
+    result = build_bundle(args.game, args.kopatch, args.output, args.text_shadow)
     log = ROOT / 'local/logs/phase1-build.json'
     log.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
     print(json.dumps(result, ensure_ascii=True, indent=2))

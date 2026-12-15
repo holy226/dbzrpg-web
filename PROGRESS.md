@@ -216,3 +216,21 @@
 - 최종 앱 11파일 83시험, Python 안전성 9시험, 형 검사, 빌드가 모두 종료 코드 0으로 통과했다. 증거: `unit-tests-final.txt`, `python-tests-final.txt`, `typecheck-final.txt`, `build-final.txt`. 빌드 실행기 SHA256 `a8d69c6f4cda040d5493407565d1de06d49c38144d7d10678489bfc102045735`가 마지막 실측과 같다. 최종 독립 검토에서 Critical/Important 지적은 없었다.
 - `REPORT-lane-loading.md`에 전후 수치표, 반복 편차, 실패 기록, 재현 명령과 iPhone/표시 프레임 미검증 범위를 기록했다. 요청한 로컬 커밋 뒤 이 단계에서 멈추며 push·배포·다음 단계는 진행하지 않는다.
 - 커밋 시도는 스테이징에서 막혔다. `git add`가 작업 폴더 밖 `D:/격신프리저2/rpg-web/.git/worktrees/rpg-web-lane2/index.lock` 생성 권한 거부로 종료 코드 1을 반환했다. 허용 범위 밖을 쓰거나 권한을 우회하지 않았다. 따라서 커밋은 미완료이며, 보고서에 명시적 파일 목록과 커밋 명령을 남기고 이 단계에서 멈춘다. 8802 전용 서버는 종료했다. 게임 자료 추적 없음과 `local/`, `app/dist`의 ignore를 확인했다.
+
+## phase8 — 고해상도 글자 적용 진행 (2026-12-15)
+
+- `tasks/phase8.md`에 따라 본 작업 폴더·포트8794에서 H2/Noto 기본 적용을 진행했다. 기준 앱 시험은 14파일107개 통과했다(`local/feedback/phase8/baseline-tests.txt`). 브랜치 생성은 `.git/refs/heads/phase8-hires.lock` 쓰기 거부로 실패했으며 권한을 우회하지 않았다.
+- libretro 소스에서 외부 `mkxp.json` 병합과 hires 코어 옵션이 없음을 확인하여 자동 번들 이전을 선택했다. 근거: `local/feedback/phase8/runtime-research.md`. 설정·폰트 이외 항목을 1MiB 조각으로 읽고 CRC를 검사하며 새 파일을 완성한 뒤에만 active를 전환한다. 세이브 디렉터리는 이전 중 열거나 쓰지 않는다.
+- 고화질/기본 설정과 이전 회귀시험 7개는 실패 확인 후 통과했다(`profile-red.txt`, `migration-red.txt`, `migration-green.txt`). 쓰기 실패와 게임 본문 CRC 실패 시 기존 active 유지, 이미 적용된 번들 재쓰기 생략, 기본모드1배 전환을 검사했다.
+- 앱 boot 자동 이전과 진행률, 새 ZIP·mkxpz 가져오기, ★ 메뉴 `글자: 고화질 / 기본` 다음 실행 안내, 내부1280×960/640×480 고정과 CSS auto를 연결했다. 생성 실행기의 ResizeObserver 패치는 실제 콜백 및 화면 회전 시험으로 검사했다(`canvas-size-green.txt`).
+- phase7 Windows Noto 원본에는 실제 게임 표시문자134개가 빠져 있었다. 공식 Noto CJK KR2.004 전체 소스를 정적400/서브셋하고 Noto Sans Math의 ≒1자를 합쳐 누락을 해결했다. 배포파일3,921,800바이트, cmap14,331자·한글11,172자·실제게임2,989자, 누락0. 원본과 추출문자는 `local/feedback/phase8/font/`에만 보관하며 OFL 전문과 출처를 배포 고지에 포함한다.
+- 실제 브라우저 검증에서 의도한 폰트503 실패 후 기존 번들·Save1·WebSettings 해시 보존을 확인했다. 최종 화면·성능·기본모드·빌드판 실행기 확인은 진행 중이다. 최종 결과와 제한은 `REPORT-phase8.md`에 기록한다.
+
+- 사용자 추가 결정인 ‘그림자 끄기’를 반영했다. `Web/text_shadow.rb` preload가 기본·개별 shadow setter의 true 요청을 끔 상태에서 차단한다. ★ 끔/켬 선택은 다음 실행부터 적용하며 고화질/기본 공통이다. 프로필v2로 기존 Noto 번들도 정책을 받는다. 게임 스크립트와 세이브는 수정하지 않는다.
+- 추가 반영 후 앱130시험·typecheck·build, Python30시험이 통과했다. 증거: `local/feedback/phase8/unit-shadow-final.txt`, `typecheck-shadow-final.txt`, `build-shadow-final.txt`, `shadow/python-tests.log`. Python 실물 번들439,970,901바이트/1,249항목 CRC·보호입력불변 확인(`shadow/build-evidence.json`). 독립 증분 검토 중요결함 없음(`shadow-review.md`).
+- 그림자 추가 전 별도 실제SW 시험은 캐시 설치만 확인했다. offline reload에서 격리 준비 시간초과와 CDP 재연결의 에뮬레이션 영향 가능성이 있어 오프라인 자동이전은 미확정으로 남긴다(`offline-final2/추가시험-미확정.md`). 실제 게임 계측 context는SW차단이라 오프라인 성공 근거로 쓰지 않는다.
+
+- 그림자 포함 최종 실측: `browser-shadow-final/`에서 high/off 타이틀 37.003FPS·옵션 32.043FPS·대사 32.877FPS, 내부 1280×960/CSS auto/WASM 613.5MiB를 확인했다. 기본 키 undefined를 high와 직접 비교한 하네스 assertion 실패는 보존하고, 정규화 수정 후 이미 완료한 off 촬영은 반복하지 않았다.
+- `browser-shadow-continuation/verification.json`은 종료 코드 0/status complete/errors 0이다. 같은 빌드의 high/on과 basic/off를 실제 재실행했다. 코어 getter probe는 high/off·basic/off에서 enabled/default/forced_true 모두 false, high/on에서 모두 true다. basic/off 실제 타이틀 640×480/WASM 589.0625MiB도 확인했다. 세 프로필의 Save1/WebSettings SHA256이 동일하다. 시험 context 종료와 기존 공유 탭 보존도 확인했다.
+- 같은 대사의 끔/켬 비교 `browser-shadow-continuation/text-crops/shadow-comparison.png`를 직접 시각 확인했다. 원본 1170×2532의 동일 좌표를 자른 3배 확대이며 off의 단일 획/on의 겹친 그림자가 구분된다. 원본 경로·좌표·해시는 manifest.json에 있다. 타이틀·대사·옵션의 실제 PNG를 REPORT-phase8.md에 연결했다.
+- 최종 빌드 f8464600865fe4a8, 앱 index-NNYLXe7h.js SHA256 6a4aacbf18442f824a2a365eb6d3f34faa4e975ef95f52cc071036514b2b228a. `scope-audit-shadow.json`에서 local 추적 0·배포 게임 자료 0·diff 검사 통과를 확인했다. 원본 Windows 실행 파일/DLL·push·배포는 실행하지 않았고 .git 쓰기 제한으로 변경은 미커밋 상태로 인계한다. 실제 iPhone/오프라인 재실행 미검증 범위를 보고서에 명시했다. phase8과 사용자 추가 요구를 마무리하며 다음 단계는 진행하지 않는다.
