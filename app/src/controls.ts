@@ -1,8 +1,9 @@
 export const controls = {
   up:{retro:'up',rgss:'UP',label:'↑'},down:{retro:'down',rgss:'DOWN',label:'↓'},left:{retro:'left',rgss:'LEFT',label:'←'},right:{retro:'right',rgss:'RIGHT',label:'→'},
-  confirm:{retro:'a',rgss:'C',label:'A 결정'},cancel:{retro:'b',rgss:'B',label:'B 취소'},fast:{retro:'x',rgss:'A',label:'C 고속'},menu:{retro:'y',rgss:'X',label:'X 메뉴'},
-  y:{retro:'l3',rgss:'Y',label:'Y'},z:{retro:'r3',rgss:'Z',label:'Z'},l:{retro:'l',rgss:'L',label:'L'},r:{retro:'r',rgss:'R',label:'R'},start:{retro:'start',rgss:'ALT',label:'시작'}
+  confirm:{retro:'a',rgss:'C',label:'결정'},cancel:{retro:'b',rgss:'B',label:'취소/메뉴'},fast:{retro:'x',rgss:'A',label:'대시'},menu:{retro:'y',rgss:'X',label:'스카우터·정보(X)'},
+  y:{retro:'l3',rgss:'Y',label:'전환(Y)'},z:{retro:'r3',rgss:'Z',label:'기타(Z)'},l:{retro:'l',rgss:'L',label:'이전 페이지(L)'},r:{retro:'r',rgss:'R',label:'다음 페이지(R)'},start:{retro:'start',rgss:'ALT',label:'시작(ALT)'}
 } as const;
+// local/runner-src/mkxp-z/src/input/input-retro.cpp의 RGSS→RetroPad 기본 대응과 일치한다.
 // 표준 Gamepad API의 물리적 위치 기준. 8BitDo는 표준 모드로 연결한다.
 export const gamepadButtons:Record<number,string>={0:'a',1:'b',2:'y',3:'x',4:'l',5:'r',6:'l2',7:'r2',8:'select',9:'start',10:'l3',11:'r3',12:'up',13:'down',14:'left',15:'right'};
 export class InputMux {
@@ -20,15 +21,72 @@ export class TouchPulse {
   private release(id:number){const state=this.active.get(id);if(!state)return;clearTimeout(state.timer);this.send(id,state.button,false);this.active.delete(id);}
   cancel(){for(const id of this.active.keys())this.release(id);}
 }
+
+type Direction='up'|'down'|'left'|'right';
+export function directionsAt(x:number,y:number,rect:{left:number;top:number;width:number;height:number}):Direction[]{
+  if(!rect.width||!rect.height)return [];
+  const dx=(x-rect.left)/rect.width*2-1,dy=(y-rect.top)/rect.height*2-1;
+  if(Math.hypot(dx,dy)<0.2)return [];
+  const result:Direction[]=[];
+  // 45도 대각선 구간을 포함하는 8방향. 버튼 사이와 바깥으로 미끄러져도 입력을 유지한다.
+  if(Math.abs(dy)>=Math.abs(dx)*0.4142)result.push(dy<0?'up':'down');
+  if(Math.abs(dx)>=Math.abs(dy)*0.4142)result.push(dx<0?'left':'right');
+  return result;
+}
+export class DirectionSlide {
+  private active=new Map<number,Set<Direction>>();
+  private changed=new Map<number,number>();
+  private pending=new Map<number,ReturnType<typeof setTimeout>>();
+  constructor(private send:(id:number,button:Direction,down:boolean)=>void){}
+  move(id:number,directions:Direction[]){
+    if(this.pending.has(id))this.release(id);
+    const old=this.active.get(id)??new Set<Direction>(),next=new Set(directions);
+    for(const b of old)if(!next.has(b))this.send(id,b,false);
+    for(const b of next)if(!old.has(b))this.send(id,b,true);
+    if(old.size!==next.size||[...old].some(b=>!next.has(b)))this.changed.set(id,Date.now());
+    this.active.set(id,next);
+  }
+  up(id:number,immediate=false){
+    if(immediate){this.release(id);return;}
+    if(this.pending.has(id))return;
+    // 정상 손가락 해제만 최소 80ms를 보장한다. 미끄러짐·취소는 즉시 반영한다.
+    const delay=this.active.get(id)?.size?Math.max(0,80-(Date.now()-(this.changed.get(id)??0))):0;
+    if(delay)this.pending.set(id,setTimeout(()=>this.release(id),delay));else this.release(id);
+  }
+  private release(id:number){
+    clearTimeout(this.pending.get(id));this.pending.delete(id);
+    for(const b of this.active.get(id)??[])this.send(id,b,false);
+    this.active.delete(id);this.changed.delete(id);
+  }
+  cancel(){for(const id of this.active.keys())this.release(id);}
+}
 export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string)=>void){
-  const pulse=new TouchPulse((id,b,d)=>mux.set('touch:'+id,b,d));
+  const vibrate=()=>{try{navigator.vibrate?.(8);}catch{/* 진동 미지원 환경도 입력은 유지한다. */}};
+  const held=new Map<string,Set<number>>();
+  const send=(id:number,b:string,d:boolean)=>{
+    mux.set('touch:'+id,b,d);
+    const ids=held.get(b)??new Set<number>();if(d)ids.add(id);else ids.delete(id);held.set(b,ids);
+    for(const el of root.querySelectorAll<HTMLButtonElement>('[data-control]')){
+      if(controls[el.dataset.control as keyof typeof controls].retro===b){el.classList.toggle('pressed',ids.size>0);el.setAttribute('aria-pressed',String(ids.size>0));}
+    }
+    if(d)vibrate();
+  };
+  const pulse=new TouchPulse(send),slide=new DirectionSlide(send);
+  const dpad=root.querySelector<HTMLElement>('.dpad')!,pointers=new Set<number>();
+  const move=(e:PointerEvent)=>{e.preventDefault();slide.move(e.pointerId,directionsAt(e.clientX,e.clientY,dpad.getBoundingClientRect()));};
+  dpad.addEventListener('pointerdown',e=>{pointers.add(e.pointerId);dpad.setPointerCapture(e.pointerId);move(e);});
+  dpad.addEventListener('pointermove',e=>{if(pointers.has(e.pointerId))move(e);});
+  dpad.addEventListener('pointerup',e=>{if(pointers.delete(e.pointerId))slide.up(e.pointerId);});
+  const cancel=(e:PointerEvent)=>{if(pointers.delete(e.pointerId))slide.up(e.pointerId,true);};
+  dpad.addEventListener('pointercancel',cancel);dpad.addEventListener('lostpointercapture',cancel);
   for(const el of root.querySelectorAll<HTMLButtonElement>('[data-control]')){
+    if(dpad.contains(el))continue;
     const c=controls[el.dataset.control as keyof typeof controls];
-    el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);pulse.down(e.pointerId,c.retro);el.classList.add('pressed');});
-    const release=(e:PointerEvent)=>{pulse.up(e.pointerId);el.classList.remove('pressed');};
+    el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);pulse.down(e.pointerId,c.retro);});
+    const release=(e:PointerEvent)=>{pulse.up(e.pointerId);};
     el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
   }
   let raf=0; const poll=()=>{const pads=navigator.getGamepads?.()??[];let label='';for(let i=0;i<4;i++){const p=pads[i];if(p)label=p.mapping==='standard'?'게임패드 연결됨':'게임패드: 표준 모드로 연결하세요';for(const [n,b]of Object.entries(gamepadButtons))mux.set('pad:'+i,b,!!p && p.mapping==='standard' && !!p.buttons[+n]?.pressed);for(const [b,a,sign]of [['left',0,-1],['right',0,1],['up',1,-1],['down',1,1]]as const)mux.set('axis:'+i,b,!!p && p.mapping==='standard' && (p.axes[a]??0)*sign>0.5);}status(label);raf=requestAnimationFrame(poll);};raf=requestAnimationFrame(poll);
-  const clear=()=>{pulse.cancel();mux.clear();root.querySelectorAll('.pressed').forEach(e=>e.classList.remove('pressed'));};
+  const clear=()=>{pulse.cancel();slide.cancel();pointers.clear();held.clear();mux.clear();root.querySelectorAll('.pressed').forEach(e=>{e.classList.remove('pressed');e.setAttribute('aria-pressed','false');});};
   window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);clear();}else{cancelAnimationFrame(raf);raf=requestAnimationFrame(poll);}});
 }

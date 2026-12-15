@@ -34,7 +34,7 @@ export class GameRunner {
         onAbort:(reason:unknown)=>diagnostics.fail(reason),onExit:(code:number)=>diagnostics.fail('실행기가 종료되었습니다: '+code),
         onRuntimeInitialized:()=>diagnostics.stage('WASM 초기화 완료 · 게임 파일 준비 중…'),
         setStatus:(s:string)=>{if(s)diagnostics.stage('실행기: '+s);}},
-      retroarchConfig:{savefile_directory:MOUNT+'/saves/mkxp-z',savestate_directory:MOUNT+'/states/mkxp-z',system_directory:useOpfs?MOUNT+'/system/mkxp-z':'/home/web_user/retroarch/userdata/system',log_verbosity:true,libretro_log_level:1,frontend_log_level:1,
+      retroarchConfig:{video_smooth:false,video_scale_integer:false,savefile_directory:MOUNT+'/saves/mkxp-z',savestate_directory:MOUNT+'/states/mkxp-z',system_directory:useOpfs?MOUNT+'/system/mkxp-z':'/home/web_user/retroarch/userdata/system',log_verbosity:true,libretro_log_level:1,frontend_log_level:1,
         input_player1_a:'z',input_player1_b:'x',input_player1_x:'shift',input_player1_y:'a',input_player1_l3:'s',input_player1_r3:'d',input_player1_l:'q',input_player1_r:'w',input_player1_l2:'ctrl',input_player1_r2:'rshift',input_player1_start:'alt',input_player1_joypad_index:0,
         ...Object.fromEntries(['a','b','x','y','l','r','l2','r2','l3','r3','start','select','up','down','left','right'].flatMap(b=>[[`input_player1_${b}_btn`,'nul'],[`input_player1_${b}_axis`,'nul']])),
         input_menu_toggle:'f1',input_toggle_fast_forward:'nul',input_hold_fast_forward:'nul'},

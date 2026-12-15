@@ -98,3 +98,15 @@
 - 초기 프로파일의 CDP 워커 평가 대기, 초기 메뉴/대사 검출 기준 오류는 최종 수치에서 제외했다. 단일 결정 비교의 캐시판 한 번은 화면 준비 90초 시간 초과였다. 당시 진단 미보존으로 원인은 미확정이다(controlled-cached/timeout.txt). 실패 보존을 보완한 재시험은 통과했다. 실제 iPhone/PWA 회전·8BitDo·장시간 안정성·전체 게임/세이브 수명 주기는 재확인 항목이다.
 - 독립 읽기 전용 검토의 Critical/Important/Minor 지적은 없었다(review.txt). 게임 자료는 local/에만 있고 git 추적이 없으며 local/과 app/dist 무시를 확인했다. 기존 .claude/는 수정하지 않았다. EXE/DLL 실행·폴더 밖 변경·커밋·푸시·배포는 하지 않았다.
 - REPORT-phase4.md를 작성했다. 이 단계에서 멈추며 커밋·배포는 Claude가 검토한다.
+
+## phase5 — 앱 복귀 소리와 휴대용 가상 패드 (2026-12-15)
+
+- `local/feedback/iphone3.txt`를 읽었다. `audio.ts`의 실행기 AudioContext 생성 추적을 확장해 보이는 상태의 visibilitychange/pageshow/focus와 다음 pointerdown/touchstart에서 suspended/interrupted를 재개한다. 거절·미완료 후에도 다음 터치에서 재시도하며 닫힌 컨텍스트를 제외한다. 최초 활성화 뒤 늦게 생성된 컨텍스트도 처리한다.
+- `runner.ts`와 `local/runner-src/mkxp-z/src/input/input-retro.cpp`의 실제 대응을 확인했다. 결정/취소·메뉴/대시/스카우터·정보(X)/전환(Y)/이전·다음 페이지(L/R)로 표시하고 Z·시작은 더보기에 넣었다. 기존 video_smooth:false, video_scale_integer:false와 iOS 상단 여백을 보존했다.
+- 세로·가로에 하단 왼쪽 큰 방향 영역, 오른쪽 대각선 결정·취소, 위 X/Y·대시, 양 끝 L/R 어깨 버튼을 배치했다. 좌표 기반 8방향·미끄러뜨리기·대각선·멀티터치·눌림 표시와 지원 시 진동 8ms를 구현했다. 물리 패드와 입력 합산을 유지했다.
+- 신규 시험 수정 전 8개 실패 확인 후 통과. 독립 검토에서 짧은 방향 탭의 80ms 보장 누락을 발견해 별도 실패 시험으로 재현하고 수정했다. 정상 손가락 해제만 최소80ms, 방향 전환·중립·취소는 즉시 반영한다. 전체 9개 파일 43개 시험·형 검사·빌드 통과. 증거: `local/feedback/phase5/tests-red.txt`, `tests-green.txt`, `short-direction-red.txt`, `review.txt`, `unit-tests.txt`, `typecheck.txt`, `build.txt`.
+- HeadlessChrome158의 별도 컨텍스트에서 실제 OPFS 게임을 실행했다. 실제 실행기 AudioContext를 suspend시킨 뒤 복귀 세 이벤트와 패드 터치에서 running으로 복귀했다. interrupted·자동 복구 거절/미완료는 단위 시험 대역으로 검증했다. 실기기 청음 성공으로 주장하지 않는다.
+- 390×844·844×390, 세로 위47/아래34와 가로 좌우47/아래21 모의 safe-area, 추가 844×320 가로 배치를 검사했다. 4:3·버튼 겹침/잘림 없음·스크롤 없음을 확인했다. 증거: `portrait.png`, `landscape.png`, `*-safearea.png`, `verification.json`.
+- 실제 타이틀 메뉴의 아래→대각선→위→중앙 미끄러뜨리기, 메뉴 커서 변화, 결정 한 번으로 새 게임 첫 설명창 진입, 두 손가락 방향+결정 누름/해제를 확인했다. 증거: `slide-*.png`, `confirm-enters-game.png`, `multitouch.png`, `portrait-game.png`, `landscape-game.png`, `headless.txt`, `runner-log.txt`. 자동 재시험은 타이틀 애니메이션 중 입력한 결과를 성공으로 보지 않도록 메뉴/설명창 검출을 추가했다.
+- 실제 iPhone/PWA 앱 전환 후 청음·진동·엄지 도달성과 Bluetooth8BitDo는 미확인이다. 게임 자료와 화면 증거는 local/에만 있고 추적이 없으며 local/·app/dist ignore를 확인했다. 기존 .claude/는 수정하지 않았다. EXE/DLL 실행·폴더 밖 변경·커밋·푸시·배포는 하지 않았다.
+- `REPORT-phase5.md`를 작성했다. 이 단계에서 멈추며 후속 커밋·배포는 Claude가 검토한다.
