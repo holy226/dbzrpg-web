@@ -218,12 +218,14 @@ def font_substitutions():
 
 
 def encoding_preload():
-    return ['Web/encoding.rb', 'Web/legacy_numeric.rb', 'Web/text_shadow.rb', 'Web/data_cache.rb', 'Web/performance.rb'], {
+    return ['Web/encoding.rb', 'Web/legacy_numeric.rb', 'Web/text_shadow.rb', 'Web/data_cache.rb', 'Web/performance.rb', 'Web/screen_layout.rb', 'Web/image_text.rb'], {
         'Web/encoding.rb': ROOT / 'patches/encoding.rb',
         'Web/legacy_numeric.rb': ROOT / 'patches/legacy_numeric.rb',
         'Web/text_shadow.rb': ROOT / 'patches/text_shadow.rb',
         'Web/data_cache.rb': ROOT / 'patches/data_cache.rb',
-        'Web/performance.rb': ROOT / 'patches/performance.rb'}
+        'Web/performance.rb': ROOT / 'patches/performance.rb',
+        'Web/screen_layout.rb': ROOT / 'patches/screen_layout.rb',
+        'Web/image_text.rb': ROOT / 'patches/image_text.rb'}
 
 
 def text_shadow_patch(enabled=False):
@@ -277,7 +279,7 @@ def build_bundle(game, kopatch, output, text_shadow=False):
               'windowTitle': 'DBZRPG-KO-Web-v1', 'fontKerning': False,
               'enableHires': True, 'textureScalingFactor': 2.0,
               'framebufferScalingFactor': 2.0, 'atlasScalingFactor': 2.0,
-              'webDisplayProfile': 'noto-h2-v2', 'webTextQuality': 'high', 'webTextShadow': bool(text_shadow),
+              'webDisplayProfile': 'noto-h2-v3', 'webTextQuality': 'high', 'webTextShadow': bool(text_shadow),
               'fontSub': font_substitutions()}
     add('mkxp.json', json.dumps(config, ensure_ascii=False, indent=2).encode('utf-8'))
     output.parent.mkdir(parents=True, exist_ok=True)

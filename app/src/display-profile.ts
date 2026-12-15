@@ -1,6 +1,8 @@
 import {ZipReader} from './archive';
 import performanceSource from '../../patches/performance.rb?raw';
 import dataCacheSource from '../../patches/data_cache.rb?raw';
+import layoutSource from '../../patches/screen_layout.rb?raw';
+import imageTextSource from '../../patches/image_text.rb?raw';
 import shadowSource from '../../patches/text_shadow.rb?raw';
 export type TextQuality='high'|'basic';
 export const TEXT_QUALITY_KEY='text-quality';
@@ -8,13 +10,20 @@ export const TEXT_SHADOW_KEY='text-shadow';
 export const SHADOW_PATH='Web/text_shadow.rb';
 export const FONT_PATH='Fonts/NotoSansKR-Regular.ttf';
 export const FONT_LICENSE_PATH='Fonts/OFL-NotoSansKR.txt';
-export const DISPLAY_PROFILE='noto-h2-v2';
+export const DISPLAY_PROFILE='noto-h2-v3';
 export const FONT_FAMILY='Noto Sans KR';
 export const fontAliases=['UmePlus Gothic','Ume Gothic','Arial','ＭＳ ゴシック','MS Gothic','VL Gothic','Verdana','PixelMplus12','美咲ゴシック','Galmuri11 Regular','Galmuri11','Noto Sans KR Regular'];
 export function normalizeTextQuality(value:unknown):TextQuality{return value==='basic'?'basic':'high';}
 export function normalizeTextShadow(value:unknown):boolean{return value===true;}
 export function shadowPatch(enabled:boolean):string{return shadowSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace('ENABLED = false','ENABLED = '+String(enabled));}
-export function webPatches(shadow:boolean):Record<string,string>{return {[SHADOW_PATH]:shadowPatch(shadow),'Web/data_cache.rb':dataCacheSource.replace(/\r\n/g,'\n'),'Web/performance.rb':performanceSource.replace(/\r\n/g,'\n')};}
+export function webPatches(shadow:boolean):Record<string,string>{
+  // 화면 패치는 성능 래퍼를 이어 호출한다. 이미지 글자는 창 대신 Cache를 보정한다.
+  return {[SHADOW_PATH]:shadowPatch(shadow),
+    'Web/data_cache.rb':dataCacheSource.replace(/\r\n/g,'\n'),
+    'Web/performance.rb':performanceSource.replace(/\r\n/g,'\n'),
+    'Web/screen_layout.rb':layoutSource.replace(/\r\n/g,'\n'),
+    'Web/image_text.rb':imageTextSource.replace(/\r\n/g,'\n')};
+}
 export function renderSize(quality:TextQuality){return quality==='high'?{width:1280,height:960}:{width:640,height:480};}
 export async function readBundleTextQuality(blob:Blob):Promise<TextQuality>{
   const reader=await ZipReader.open(blob),entry=reader.entries.find(e=>e.name==='mkxp.json');

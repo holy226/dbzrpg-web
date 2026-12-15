@@ -1,6 +1,6 @@
 import {beforeEach,expect,it,vi} from 'vitest';
 import {StoredZipWriter,ZipReader} from './archive';
-import {FONT_PATH,FONT_LICENSE_PATH,SHADOW_PATH,shadowPatch} from './display-profile';
+import {FONT_PATH,FONT_LICENSE_PATH,SHADOW_PATH,shadowPatch,webPatches} from './display-profile';
 const disk=vi.hoisted(()=>({blob:null as Blob|null,active:'old.mkxpz',parts:[] as Uint8Array<ArrayBuffer>[],fail:false,aborted:false,commits:0}));
 vi.mock('./storage',()=>({gameBlob:async()=>disk.blob,createGameSink:async()=>({write:async(b:Uint8Array)=>{if(disk.fail)throw Error('용량 부족');disk.parts.push(b.slice());},commit:async()=>{disk.commits++;disk.active='new.mkxpz';return {name:disk.active,size:0,backend:'opfs',label:'기존 게임'};},abort:async()=>{disk.aborted=true;disk.parts=[];}})}));
 import {migrateDisplayBundle} from './display-migration';
@@ -15,8 +15,9 @@ it('기존 게임 본문과 저장 식별자를 보존하고 설정·폰트만 �
   expect(result.name).toBe('new.mkxpz');const after=await ZipReader.open(new Blob(disk.parts));
   for(const name of ['Game.ini','Game.rgss2a','Data/ScriptsWeb.rvdata','Audio/BGM/test.ogg'])expect(await after.read(after.entries.find(e=>e.name===name)!)).toEqual(await before.read(before.entries.find(e=>e.name===name)!));
   const config=JSON.parse(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name==='mkxp.json')!)));
-  expect(config).toMatchObject({enableHires:true,framebufferScalingFactor:2,windowTitle:'DBZRPG-KO-Web-v1',preloadScript:['keep.rb',SHADOW_PATH,'Web/data_cache.rb','Web/performance.rb'],webTextShadow:false});
+  expect(config).toMatchObject({enableHires:true,framebufferScalingFactor:2,windowTitle:'DBZRPG-KO-Web-v1',preloadScript:['keep.rb',SHADOW_PATH,'Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb'],webTextShadow:false});
   expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name===SHADOW_PATH)!))).toBe(shadowPatch(false));
+  for(const [path,source] of Object.entries(webPatches(false)))expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name===path)!))).toBe(source);
   expect(after.entries.map(e=>e.name)).toContain(FONT_PATH);expect(after.entries.map(e=>e.name)).toContain(FONT_LICENSE_PATH);
   expect(progress.some(s=>s.includes('%'))).toBe(true);expect(disk.commits).toBe(1);
 });
@@ -24,16 +25,26 @@ it('이미 적용된 번들은 폰트 요청과 다시 쓰기를 생략한다',a
   await migrateDisplayBundle(record,'high',assets,()=>{});disk.blob=new Blob(disk.parts);disk.commits=0;assets.mockClear();
   expect(await migrateDisplayBundle(record,'high',assets,()=>{})).toBe(record);expect(disk.commits).toBe(0);expect(assets).not.toHaveBeenCalled();
 });
-it('같은 프로필이어도 성능 패치 본문이 낡으면 기존 게임을 보존하며 교체한다',async()=>{
+it.each(['Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb'])('같은 프로필이어도 %s 본문이 낡으면 보존하며 교체한다',async path=>{
  await migrateDisplayBundle(record,'high',assets,()=>{});
  const reader=await ZipReader.open(new Blob(disk.parts)),parts:Uint8Array<ArrayBuffer>[]=[];
  const writer=new StoredZipWriter(async b=>{parts.push(b.slice());});
- for(const entry of reader.entries)await writer.add(entry.name,entry.name==='Web/performance.rb'?new Blob(['old patch']):await reader.storedBlob(entry),entry.name==='Web/performance.rb'?undefined:entry.crc);
+ for(const entry of reader.entries)await writer.add(entry.name,entry.name===path?new Blob(['old patch']):await reader.storedBlob(entry),entry.name===path?undefined:entry.crc);
  await writer.close();disk.blob=new Blob(parts);disk.parts=[];disk.commits=0;
  await migrateDisplayBundle(record,'high',assets,()=>{});expect(disk.commits).toBe(1);
  const after=await ZipReader.open(new Blob(disk.parts));
  expect(await after.read(after.entries.find(e=>e.name==='Game.rgss2a')!)).toEqual(new TextEncoder().encode('game bytes'));
- expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name==='Web/performance.rb')!))).not.toBe('old patch');
+ expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name===path)!))).toBe(webPatches(false)[path]);
+});
+it.each(['Web/screen_layout.rb','Web/image_text.rb'])('같은 프로필에서 %s가 누락되면 한 번만 복원한다',async path=>{
+ await migrateDisplayBundle(record,'high',assets,()=>{});
+ const source=await ZipReader.open(new Blob(disk.parts)),parts:Uint8Array<ArrayBuffer>[]=[];
+ const writer=new StoredZipWriter(async b=>{parts.push(b.slice());});
+ for(const entry of source.entries)if(entry.name!==path)await writer.add(entry.name,await source.storedBlob(entry),entry.crc);
+ await writer.close();disk.blob=new Blob(parts);disk.parts=[];disk.commits=0;
+ await migrateDisplayBundle(record,'high',assets,()=>{});
+ const after=await ZipReader.open(new Blob(disk.parts));
+ expect(disk.commits).toBe(1);expect(after.entries.filter(e=>e.name===path)).toHaveLength(1);
 });
 it('쓰기 실패는 이전 active를 유지하고 미완성 출력만 버린다',async()=>{
   disk.fail=true;await expect(migrateDisplayBundle(record,'high',assets,()=>{})).rejects.toThrow('용량 부족');

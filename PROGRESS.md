@@ -257,3 +257,12 @@
 - 로딩 캐시는 네 정확한 경로에 제한해 적용했다. 레인2 원시 수치 여섯 실행을 재집계해 중앙값 1619→1501ms를 대조했고 이 레인에서도 실제 엔진 계약 19개 통과를 확인했다. 이번 레인의 새 전후 측정값으로 혼동하지 않는다. 번들 이전 필요, DISPLAY_PROFILE 유지.
 - 읽기 전용 코드 검토 중요 결함 없음(`review.md`). 게임 자료 Git 추적 없음, local/와 app/dist 무시를 확인했다. Git add는 index.lock 쓰기 거부로 실패해 스테이징·커밋하지 않았다(`git-add.txt`). 다음 단계는 진행하지 않는다.
 - 8814 시험 서버와 자기 시험 context/CDP 연결을 종료했다(`local/feedback/lane-perf/server-stopped.txt`, 각 완료 결과). 작업 폴더와 미커밋 변경은 검토를 위해 보존한다.
+
+
+## 2026-12-15 - integrate2
+
+- 통합: screen_layout/image_text 패치와 두 레인의 도구·시험·보고서를 이식. webPatches 등록 통일, noto-h2-v3 및 Python 빌더 일치.
+- 검증: 앱 147개, Python 15개, 분석기 6개 통과. 빌드·타입 검사 통과.
+- 실행: 옛 번들 자동 이전, Noto 타이틀, 새 게임 대사, Save1 복사본 29개 화면 순회 확인. 아이템 실제 창 경계 초과 0, 세이브 해시 보존.
+- 증거: local/feedback/integrate2/{unit.txt,build.txt,python-tests.txt,assertions.json,scope-audit.json,new-game/,screen-audit/}.
+- 제한: 보충 정상 조작 불러오기 시험은 CDP 연결 시간 초과. 전체 화면 무결함은 미판정. REPORT-integrate2.md에 상세 기록. 미커밋으로 인계하고 다음 단계는 진행하지 않음.

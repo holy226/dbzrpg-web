@@ -1,0 +1,8 @@
+[
+  {"title":true,"shot":"title-menu"},
+  {"key":"z","hold":800,"wait":12000,"shot":"load-menu"},
+  {"field":true,"shot":"field"},
+  {"key":"ArrowDown","hold":700,"wait":700},
+  {"key":"z","hold":700,"wait":5000,"shot":"menu"},
+  {"key":"z","hold":800,"wait":12000,"shot":"status","verify":true}
+]

@@ -74,10 +74,18 @@ class FormatTests(unittest.TestCase):
 
     def test_encoding_preload_is_packaged_before_game_scripts(self):
         config, files = build.encoding_preload()
-        self.assertEqual(config, ['Web/encoding.rb', 'Web/legacy_numeric.rb', 'Web/text_shadow.rb', 'Web/data_cache.rb', 'Web/performance.rb'])
+        self.assertEqual(config, ['Web/encoding.rb', 'Web/legacy_numeric.rb', 'Web/text_shadow.rb', 'Web/data_cache.rb', 'Web/performance.rb', 'Web/screen_layout.rb', 'Web/image_text.rb'])
         self.assertEqual(files['Web/legacy_numeric.rb'], build.ROOT / 'patches/legacy_numeric.rb')
         self.assertEqual(files['Web/encoding.rb'], build.ROOT / 'patches/encoding.rb')
         self.assertEqual(files['Web/text_shadow.rb'], build.ROOT / 'patches/text_shadow.rb')
+        self.assertEqual(list(files), config)
+        for path in ['Web/screen_layout.rb', 'Web/image_text.rb']:
+            self.assertEqual(files[path], build.ROOT / 'patches' / path.split('/')[-1])
+            self.assertTrue(files[path].is_file())
+        # 브라우저와 Python 빌더가 같은 이전 프로필을 사용해야 한다.
+        profile = (build.ROOT / 'app/src/display-profile.ts').read_text(encoding='utf-8')
+        self.assertIn("DISPLAY_PROFILE='noto-h2-v3'", profile)
+        self.assertIn("'webDisplayProfile': 'noto-h2-v3'", (build.ROOT / 'tools/phase1_build.py').read_text(encoding='utf-8'))
         self.assertIn(b'Encoding::UTF_8', files['Web/encoding.rb'].read_bytes())
 
     def test_script_layer_preserves_other_entries(self):
