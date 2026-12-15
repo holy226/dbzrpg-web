@@ -218,14 +218,15 @@ def font_substitutions():
 
 
 def encoding_preload():
-    return ['Web/encoding.rb', 'Web/legacy_numeric.rb', 'Web/text_shadow.rb', 'Web/data_cache.rb', 'Web/performance.rb', 'Web/screen_layout.rb', 'Web/image_text.rb'], {
+    return ['Web/encoding.rb', 'Web/legacy_numeric.rb', 'Web/text_shadow.rb', 'Web/data_cache.rb', 'Web/performance.rb', 'Web/screen_layout.rb', 'Web/image_text.rb', 'Web/message_spacing.rb'], {
         'Web/encoding.rb': ROOT / 'patches/encoding.rb',
         'Web/legacy_numeric.rb': ROOT / 'patches/legacy_numeric.rb',
         'Web/text_shadow.rb': ROOT / 'patches/text_shadow.rb',
         'Web/data_cache.rb': ROOT / 'patches/data_cache.rb',
         'Web/performance.rb': ROOT / 'patches/performance.rb',
         'Web/screen_layout.rb': ROOT / 'patches/screen_layout.rb',
-        'Web/image_text.rb': ROOT / 'patches/image_text.rb'}
+        'Web/image_text.rb': ROOT / 'patches/image_text.rb',
+        'Web/message_spacing.rb': ROOT / 'patches/message_spacing.rb'}
 
 
 def text_shadow_patch(enabled=False):

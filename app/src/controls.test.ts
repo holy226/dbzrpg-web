@@ -26,6 +26,11 @@ it('START는 취소, SELECT는 보조 Z이며 결정으로 오작동하지 않�
 });
 
 const rect={left:10,top:20,width:180,height:180};
+it('방향 버튼 안의 모서리 탭도 표시된 한 방향만 보내며 버튼 밖 슬라이드는 대각선을 유지한다',()=>{
+  const origin={direction:'down' as const,rect:{left:70,top:140,width:60,height:60}};
+  expect(directionsAt(127,143,rect,origin)).toEqual(['down']);
+  expect(directionsAt(160,150,rect,origin)).toEqual(['down','right']);
+});
 it('방향 영역의 빈틈과 모서리도 8방향으로 처리하고 중심은 중립이다',()=>{
   expect(directionsAt(100,30,rect)).toEqual(['up']);
   expect(directionsAt(180,30,rect)).toEqual(['up','right']);

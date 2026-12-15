@@ -266,3 +266,11 @@
 - 실행: 옛 번들 자동 이전, Noto 타이틀, 새 게임 대사, Save1 복사본 29개 화면 순회 확인. 아이템 실제 창 경계 초과 0, 세이브 해시 보존.
 - 증거: local/feedback/integrate2/{unit.txt,build.txt,python-tests.txt,assertions.json,scope-audit.json,new-game/,screen-audit/}.
 - 제한: 보충 정상 조작 불러오기 시험은 CDP 연결 시간 초과. 전체 화면 무결함은 미판정. REPORT-integrate2.md에 상세 기록. 미커밋으로 인계하고 다음 단계는 진행하지 않음.
+
+## 2026-12-16 — QA1 부분 완료 및 인계
+
+- 포트 8822, 현재 worktree에서만 작업. 아래 버튼 안의 손가락 흔들림이 대각선 입력을 추가해 메뉴를 두 번 움직이는 현상을 실제 코어에서 재현(20→22→23)하고 시작 버튼 영역 유지로 수정(20→22).
+- 중심·모서리·흔들림·180ms 입력 12회가 각각 한 번 이동하며, 길게 누르기의 첫 반복 23프레임·후속 6프레임을 검사했다. 증거: local/feedback/qa1/before-final, after-final, verification-final.txt.
+- 새 patches/message_spacing.rb로 행 시작의 명시된 화자「 형식에 간격 추가. 실제 대사·Ruby 6종 회귀 검사 통과. Noto 구분자 소실과 구분자 없는 특정 원문은 재현하지 못했다. 앱·Python preload 등록, DISPLAY_PROFILE 유지. 번들 이전 필요.
+- 첫 글자 잘림은 재현 실패·미해결. 실제 첫 글자 소의 경계/안쪽 Bitmap 표시 픽셀 차이 0개였으나 전체 대화창의 해결 증거가 아니다. 좌표·여백 추측 수정은 하지 않았다.
+- 최종 앱 150시험, Python 15시험·20 subtest, build/typecheck 통과. 게임 자료 추적·배포물 0, 원본 번들 해시 보존, 자기 시험 페이지 0 확인. 상세 실패·범위·전후 캡처는 REPORT-qa1.md. QA1 전체 완료로 판정하지 않으며 지휘자 검토용으로 미커밋 인계하고 다음 단계는 진행하지 않는다.

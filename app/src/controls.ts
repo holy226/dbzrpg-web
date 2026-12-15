@@ -34,7 +34,11 @@ export class TouchPulse {
 }
 
 type Direction='up'|'down'|'left'|'right';
-export function directionsAt(x:number,y:number,rect:{left:number;top:number;width:number;height:number}):Direction[]{
+type PadRect={left:number;top:number;width:number;height:number};
+type DirectionOrigin={direction:Direction;rect:PadRect};
+export function directionsAt(x:number,y:number,rect:PadRect,origin?:DirectionOrigin):Direction[]{
+  // 버튼 모서리도 그 버튼의 방향이다. 버튼 밖으로 미끄러질 때만 8방향 각도를 쓴다.
+  if(origin){const r=origin.rect;if(x>=r.left&&x<=r.left+r.width&&y>=r.top&&y<=r.top+r.height)return [origin.direction];}
   if(!rect.width||!rect.height)return [];
   const dx=(x-rect.left)/rect.width*2-1,dy=(y-rect.top)/rect.height*2-1;
   if(Math.hypot(dx,dy)<0.2)return [];
@@ -84,12 +88,18 @@ export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string
     if(d)vibrate();
   };
   const pulse=new TouchPulse(send),slide=new DirectionSlide(send);
-  const dpad=root.querySelector<HTMLElement>('.dpad')!,pointers=new Set<number>();
-  const move=(e:PointerEvent)=>{e.preventDefault();slide.move(e.pointerId,directionsAt(e.clientX,e.clientY,dpad.getBoundingClientRect()));};
-  dpad.addEventListener('pointerdown',e=>{pointers.add(e.pointerId);dpad.setPointerCapture(e.pointerId);move(e);});
+  const dpad=root.querySelector<HTMLElement>('.dpad')!,pointers=new Set<number>(),origins=new Map<number,DirectionOrigin>();
+  const move=(e:PointerEvent)=>{e.preventDefault();slide.move(e.pointerId,directionsAt(e.clientX,e.clientY,dpad.getBoundingClientRect(),origins.get(e.pointerId)));};
+  dpad.addEventListener('pointerdown',e=>{
+    if(pointers.has(e.pointerId))return;
+    const button=(e.target as Element).closest<HTMLElement>('[data-control]');
+    const direction=button?.dataset.control as Direction|undefined;
+    if(button&&direction&&['up','down','left','right'].includes(direction))origins.set(e.pointerId,{direction,rect:button.getBoundingClientRect()});
+    pointers.add(e.pointerId);dpad.setPointerCapture(e.pointerId);move(e);
+  });
   dpad.addEventListener('pointermove',e=>{if(pointers.has(e.pointerId))move(e);});
-  dpad.addEventListener('pointerup',e=>{if(pointers.delete(e.pointerId))slide.up(e.pointerId);});
-  const cancel=(e:PointerEvent)=>{if(pointers.delete(e.pointerId))slide.up(e.pointerId,true);};
+  dpad.addEventListener('pointerup',e=>{origins.delete(e.pointerId);if(pointers.delete(e.pointerId))slide.up(e.pointerId);});
+  const cancel=(e:PointerEvent)=>{origins.delete(e.pointerId);if(pointers.delete(e.pointerId))slide.up(e.pointerId,true);};
   dpad.addEventListener('pointercancel',cancel);dpad.addEventListener('lostpointercapture',cancel);
   for(const el of root.querySelectorAll<HTMLButtonElement>('[data-control]')){
     if(dpad.contains(el))continue;
@@ -100,7 +110,7 @@ export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string
     const release=(e:PointerEvent)=>{own.delete(e.pointerId);mark();pulse.up(e.pointerId);};
     el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
   }
-  let connected=false,raf=0; const poll=()=>{const next=syncGamepads(navigator.getGamepads?.()??[],mux);if(next.connected&&!connected){pulse.cancel();slide.cancel();pointers.clear();}connected=next.connected;status(next.label,connected);raf=requestAnimationFrame(poll);};raf=requestAnimationFrame(poll);
-  const clear=()=>{pulse.cancel();slide.cancel();pointers.clear();held.clear();mux.clear();root.querySelectorAll('.pressed').forEach(e=>{e.classList.remove('pressed');e.setAttribute('aria-pressed','false');});};
+  let connected=false,raf=0; const poll=()=>{const next=syncGamepads(navigator.getGamepads?.()??[],mux);if(next.connected&&!connected){pulse.cancel();slide.cancel();pointers.clear();origins.clear();}connected=next.connected;status(next.label,connected);raf=requestAnimationFrame(poll);};raf=requestAnimationFrame(poll);
+  const clear=()=>{pulse.cancel();slide.cancel();pointers.clear();origins.clear();held.clear();mux.clear();root.querySelectorAll('.pressed').forEach(e=>{e.classList.remove('pressed');e.setAttribute('aria-pressed','false');});};
   window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);clear();}else{cancelAnimationFrame(raf);raf=requestAnimationFrame(poll);}});
 }
