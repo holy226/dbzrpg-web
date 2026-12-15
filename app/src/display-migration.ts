@@ -1,4 +1,5 @@
 import {StoredZipWriter,type ZipReader} from './archive';
+import {CARD_HIGH,cardArtFromBundle} from './card-bundle';
 import {validateBundle} from './bundle';
 import {createGameSink,gameBlob,type GameRecord} from './storage';
 import {displayConfig,FONT_PATH,FONT_LICENSE_PATH,DISPLAY_PROFILE,webPatches,type FontAssets,type TextQuality} from './display-profile';
@@ -14,7 +15,7 @@ export async function migrateDisplayBundle(record:GameRecord,quality:TextQuality
   const names=new Set(reader.entries.map(e=>e.name));
   if(original.webDisplayProfile===DISPLAY_PROFILE&&original.webTextQuality===quality&&
     ['enableHires','framebufferScalingFactor','textureScalingFactor','atlasScalingFactor','fontSub','preloadScript','webTextShadow'].every(k=>JSON.stringify(original[k])===JSON.stringify(config[k as keyof typeof config]))&&
-    names.has(FONT_PATH)&&names.has(FONT_LICENSE_PATH)&&Object.keys(patches).every(path=>names.has(path))){
+    names.has(CARD_HIGH)&&names.has(FONT_PATH)&&names.has(FONT_LICENSE_PATH)&&Object.keys(patches).every(path=>names.has(path))){
     let same=true;
     for(const [path,source]of Object.entries(patches)){const patch=reader.entries.find(e=>e.name===path)!;if(patch.size>=65536||new TextDecoder().decode(await reader.read(patch))!==source)same=false;}
     if(same)return record;
@@ -36,7 +37,9 @@ export async function migrateDisplayBundle(record:GameRecord,quality:TextQuality
 
 export async function writeDisplayBundle(reader:ZipReader,config:Record<string,unknown>,assets:FontAssets,write:(bytes:Uint8Array)=>Promise<void>,progress:(text:string)=>void){
   const writer=new StoredZipWriter(write);
-  const replaced=new Set(['mkxp.json',FONT_PATH.toLowerCase(),FONT_LICENSE_PATH.toLowerCase(),...Object.keys(webPatches(false)).map(path=>path.toLowerCase()),'fonts/galmuri11.ttf','fonts/ofl-galmuri.txt']);
+  progress('카드 고해상도 시트 생성 중…');
+  const card=await cardArtFromBundle(reader,assets.font);
+  const replaced=new Set([CARD_HIGH.toLowerCase(),'mkxp.json',FONT_PATH.toLowerCase(),FONT_LICENSE_PATH.toLowerCase(),...Object.keys(webPatches(false)).map(path=>path.toLowerCase()),'fonts/galmuri11.ttf','fonts/ofl-galmuri.txt']);
   let done=0;const total=reader.entries.reduce((n,e)=>n+e.size,0);
   for(const e of reader.entries){
     progress(`글자 설정 적용 ${Math.floor(done/Math.max(total,1)*100)}% · ${e.name}`);
@@ -44,6 +47,7 @@ export async function writeDisplayBundle(reader:ZipReader,config:Record<string,u
     done+=e.size;
   }
   await writer.add(FONT_PATH,assets.font);await writer.add(FONT_LICENSE_PATH,assets.license);
+  await writer.add(CARD_HIGH,card);
   for(const [path,source]of Object.entries(webPatches(config.webTextShadow===true)))await writer.add(path,new Blob([source]));
   await writer.add('mkxp.json',new Blob([JSON.stringify(config,null,2)]));await writer.close();
 }

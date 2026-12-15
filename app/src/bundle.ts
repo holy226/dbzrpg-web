@@ -9,6 +9,7 @@ import font from '../../patches/font.rb?raw';
 import encoding from '../../patches/encoding.rb?raw';
 import numeric from '../../patches/legacy_numeric.rb?raw';
 import {displayConfig,FONT_PATH,FONT_LICENSE_PATH,webPatches,type TextQuality} from './display-profile';
+import {CARD_HIGH,cardArtFromArchive} from './card-bundle';
 
 const patchSource=(s:string)=>strToU8(s.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'));
 export function patchedScripts(data:Uint8Array){
@@ -33,6 +34,7 @@ export async function buildBundle(original:Blob,patch:Blob,password:string,write
   const resources=source.entries.map(e=>({e,name:e.name.replace(/^DragonBallZ_RPG_Ver1\.072\//,'')})).filter(({name})=>/^(Audio|Graphics|Fonts|Data)\//.test(name)&&!(/\.(exe|dll|ini|rb)$/i.test(name))&&name.toLowerCase()!=='data/scriptsweb.rvdata');
   for(const {e,name}of resources){safePath(name);progress(`리소스 변환 ${++count}/${resources.length} · ${name}`);const b=await source.read(e);await writer.add(name,new Blob([b as Uint8Array<ArrayBuffer>]));}
   const extra:Record<string,Blob>={
+    [CARD_HIGH]:await cardArtFromArchive(archive,assets.font),
     'Game.rgss2a':archive,'Game.ini':new Blob([webIni(iniBytes)]),'Data/ScriptsWeb.rvdata':new Blob([patched]),
     [FONT_PATH]:assets.font,[FONT_LICENSE_PATH]:assets.license,
     ...Object.fromEntries(Object.entries(webPatches(shadow)).map(([path,source])=>[path,new Blob([source])])),
