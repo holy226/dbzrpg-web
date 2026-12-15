@@ -40,6 +40,7 @@ export class GameRunner {
         input_menu_toggle:'f1',input_toggle_fast_forward:'nul',input_hold_fast_forward:'nul'},
       retroarchCoreConfig:{'mkxp-z_saveStateSize':'256'}
     } as any);
+    
     if(useOpfs){const m=this.instance.getEmscripten().Module;m.arguments=[...(m.arguments??[]),MOUNT+'/'+record.name];}
     else {
       const fs=this.instance.getEmscriptenFS();fs.mkdirTree(MOUNT+'/saves/mkxp-z');

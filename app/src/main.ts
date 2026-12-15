@@ -8,6 +8,12 @@ import {recordEnvironment} from './capabilities';
 
 diagnostics.install(window);
 
+// 실행기 WASM 메모리 크기를 상태 줄에 보이기 위해 생성되는 Memory를 기억한다.
+{const Orig=WebAssembly.Memory;const mems:WebAssembly.Memory[]=[];
+ const Wrapped=function(this:unknown,d:WebAssembly.MemoryDescriptor){const m=new Orig(d);mems.push(m);return m;} as unknown as typeof WebAssembly.Memory;
+ Wrapped.prototype=Orig.prototype;(WebAssembly as {Memory:typeof WebAssembly.Memory}).Memory=Wrapped;
+ diagnostics.memory=()=>mems.reduce((a,m)=>Math.max(a,m.buffer.byteLength),0);}
+
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" id="offline">준비 중</span></header>
 <section class="card" id="setup"><h2>게임 파일 넣기</h2><p>게임 자료는 제공하지 않습니다. 가지고 있는 원본과 한국어 패치를 한 번 넣으면 오프라인으로 플레이할 수 있습니다.</p>
