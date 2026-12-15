@@ -123,3 +123,18 @@
 - 실제 실행기 AudioContext의 복귀 세 이벤트/패드 터치 재개, 음소거 뒤 복귀/터치에도 suspended 유지, 다시 켜기 뒤 running을 확인했다. 모의 Gamepad 연결/해제·저장 관리·그 안의 진단도 확인했다. 최종 pageErrors=[], 오류 안내 빈 문자열, 눌린 버튼 없음, 오디오running, 진동 API호출11회. headless.txt에 ERROR가 없고 qa-summary.json은 PASS다.
 - 실제 iPhone 청음·진동·엄지 도달성·Bluetooth FlipPad와 필드/전투 전체 조작은 미확인이다. 초기 탐색 실패·음소거 문제는 별도 실패 증거로 보존했다. 게임 자료/화면은 local/에만 두고 추적 없음·ignore를 확인했다. 기존 .claude/와 phase5 계획은 수정하지 않았다. EXE/DLL 실행·폴더 밖 변경·커밋·푸시·배포는 하지 않았다.
 - REPORT-phase6.md를 작성했다. 로컬 시험 서버와 별도 헤드리스 컨텍스트를 종료했다. 이 단계에서 멈추며 후속 커밋·배포는 Claude가 검토한다.
+
+## lane-layout — 화면 크기와 패드 배치 (2026-12-15)
+
+- `tasks/lane-layout.md`와 기존 phase5/6 구현을 읽고 `lane/layout` worktree에서 진행했다. 시작 커밋은 `27392ca`이며, 기존 단위 시험 64개와 빌드가 통과했다. npm.ps1 실행 정책 때문에 명령은 `npm.cmd`를 사용한다.
+- `writing-plans`, `executing-plans`, `test-driven-development` 절차를 적용했다. 계획: `docs/superpowers/plans/2026-12-15-lane-layout.md`. 별도 승인 없이 끝까지 수행하라는 지시를 따라 현재 worktree 안에서만 변경한다.
+- 수정 전 실제 게임의 여섯 크기를 촬영했다. 가로 844×390은 460×345, 932×430은 548×411, 667×375는 283×212.25였다. 증거: `local/feedback/lane-layout/before-game/*.png`. 세로는 이미 폭 전체를 사용하고 있었다.
+- 실제 앱 DOM·CSS를 사용하는 합성 격자 회귀 시험을 추가했다. 원본/모의 안전 영역, 연결·해제, 회전을 포함한 42상태에서 수정 전 18상태가 실패했다. 375×667의 R2/R1과 X, B와 START 겹침을 재현했다. 증거: `local/feedback/lane-layout/before/results.json`, `layout-red.txt`.
+- 고정 384px 가로 예약을 가변 좌우 영역으로 바꾸고, 세로 패드의 크기를 남은 컨테이너 높이·폭으로 계산했다. 세로 높이 예산에 상단44px를 포함했다. 수정 후 첫 42상태 시험은 전부 통과했다. 증거: `local/feedback/lane-layout/after/results.json`, `layout-green.txt`.
+- 판단: 667×375처럼 높이 전체 게임과 충분한 크기의 십자키를 양립할 수 없는 경우 글자 가림·겹침0을 우선해 게임 높이를 제한한다. 입력 코드는 보존하고 실물 패드 연결 시 최대 화면과 저장/소리 버튼을 유지한다.
+- 별도 Chrome 프로세스 실행은 `spawn EPERM`으로 막혔다. 공용 CDP의 새 컨텍스트와 `DOM.setFileInputFiles`로 제공 게임 번들을 읽어 실제 실행했다. 다른 탭은 조작하지 않았다. 게임 장면 검출의 한 차례 시간 초과는 `scene-detector-timeout.json/.png`에 보존했다.
+- 독립 검토가 발견한 375×548의 버튼6쌍 겹침을 추가 회귀 시험에서 재현했다(연결 전/해제 후2상태 실패). 패드 높이248px 이하의 행간을 줄여 최소40px 키를 유지했다. 최종45상태 전부 통과했고, 단위64개·형 검사·최종 빌드도 통과했다. 증거: `short-red/results.json`, `after/results.json`, `layout-green.txt`, `unit-tests.txt`, `typecheck.txt`, `build.txt`, `review.md`.
+- 실제 같은 게임 실행에서 기준 커밋 CSS와 최종 CSS의 여섯 크기를 비교하고, 결정 입력으로 설명창을 열어 작은 가로의 글자 가림 없음을 확인했다. 증거: `compare-game/`, `after-game/`. 실물 iPhone/Safari/Bluetooth 검증은 아니다.
+- 추가된 시험 음소거 지침을 읽고 이번 레인의 게임 앱에만 음소거를 적용했다. 외부의 `AGENTS.md` 변경과 기존 미추적 작업 지시는 수정·스테이징하지 않는다. 보고서: `REPORT-lane-layout.md`.
+- 최종 요약 `qa-summary.json`: 레이아웃45/45, 실제 게임12배치, 게임/버튼 겹침0, pageErrors 빈 배열, 오류 안내 없음. 최종 대사창과 수정 전후 화면을 직접 확인했다.
+- 지정7개 파일만 `git add`했으나 공용 Git 메타데이터의 `D:/격신프리저2/rpg-web/.git/worktrees/rpg-web-lane4/index.lock` 생성이 Permission denied로 실패했다. 스테이징·커밋은 미완료이며 우회하지 않았다. 보고서에 후속 커밋 명령을 남겼다. 게임 자료 미추적·ignore·diff 공백 검사를 확인했고 이 단계에서 멈춘다.

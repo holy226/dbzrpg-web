@@ -6,7 +6,7 @@ canvas{image-rendering:pixelated}
 canvas:focus{outline:none}
 .playing{padding:0;height:100vh;height:100dvh;overflow:hidden;overscroll-behavior:none}
 .playing #app{height:100%}
-.playing main{--play-height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));--play-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));position:relative;display:flex;flex-direction:column;max-width:none;width:100%;height:100%;gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.playing main{--portrait-clearance:0px;--play-height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--portrait-clearance));--play-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--portrait-clearance));position:relative;display:flex;flex-direction:column;max-width:none;width:100%;height:100%;gap:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .playing header,.playing #setup,.playing #ready,.playing #runner-state,.playing #status,.playing #help,.playing #gamepad,.playing #play>small{display:none!important}
 .playing #screen{flex:none;width:100%;margin:0 auto}
 .playing #play{flex:1;min-height:0;position:relative}
@@ -17,5 +17,5 @@ canvas:focus{outline:none}
 #overlay{z-index:6;padding: max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto}
 #overlay>.card{max-width:560px;max-height:100%;overflow:auto;margin:0}
 /* iOS 26 Safari는 화면 맨 위 내용에 흐림 효과를 씌운다. 세로 플레이 중 게임 화면을 그 아래로 내린다. */
-@media (orientation:portrait){.playing main{padding-top:calc(env(safe-area-inset-top) + 44px)}}
+@media (orientation:portrait){.playing main{--portrait-clearance:44px;padding-top:calc(env(safe-area-inset-top) + var(--portrait-clearance))}}
 body:not(.playing){padding-top:calc(env(safe-area-inset-top) + 44px)}
