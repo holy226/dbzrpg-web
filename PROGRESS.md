@@ -156,3 +156,26 @@
 - 수동 적용 취소 뒤 ‘받는 중’ 안내가 남는 회귀를 실패 확인 후 수정했다. 최종 단위88개·형 검사·빌드가 통과했다. 일반 빌드 `28f9c18fd5e76c5c`를 지정 Python 정적 서버(8805)로 열어 현재 판·최신 안내·오프라인 준비·격리·활성 워커와 페이지 오류0개를 확인했다. 증거: `unit-tests.txt`, `typecheck.txt`, `build.txt`, `production-smoke.json`, `production-smoke.png`.
 - 한국어 `REPORT-lane-update.md`에 구현, 실패/수정 증거, 첫 도입 전환과 검정 게임 화면·실기기 미검증 한계를 기록했다. 독립 검토의 미해결 Critical/Important는 없다. 게임 자료와 증거는 제외 경로에만 있고 `git diff --check`에서 공백 오류가 없다.
 - 지정14개 파일의 `git add`가 공용 Git 메타데이터 `D:/격신프리저2/rpg-web/.git/worktrees/rpg-web-lane5/index.lock` 생성 권한 부족으로 실패했다(종료128). 스테이징·커밋은 미완료이며 우회하지 않았다. `git-add.txt`에 오류, 보고서에 지휘자용 커밋 명령을 남겼다. 시험 컨텍스트와 8805 서버를 종료했고 파일을 보존한다. EXE/DLL 실행·push·배포·다른 폴더 수정 없이 이 단계에서 멈춘다.
+## lane-stability — 준비 및 계측 (2026-12-15)
+
+- `tasks/lane-stability.md`를 읽고 기존 `lane/stability` worktree와 8803 포트만 사용한다. 다른 저장소는 읽기 전용이다.
+- 초기 앱 단위 64개 및 빌드 통과. 증거: `local/feedback/lane-stability/unit-tests-initial.txt`, `build-initial.txt`.
+- 전용 Chrome launch는 `spawn EPERM`으로 실패했다. 공유 CDP의 별도 context + `DOM.setFileInputFiles`로 441MB 번들 가져오기와 오프닝 화면 진행을 확인했다. 증거: `local/feedback/lane-stability/run2/`.
+- 제품 코드는 아직 변경하지 않았다. `tools/stability-harness.mjs`와 분석기를 작성 중이며, 실제 워커 렌더링 때문에 메인 스레드 WebGL draws=0이므로 캔버스 화면 해시를 함께 기록한다.
+- 최초 오프닝 탐색/준비 시간은 20분 플레이 구간에 포함하지 않는다. run3은 기존 검증 세이브를 시험 시작점으로 복원하고 실제 새 저장/반복 플레이를 수행할 예정이다.
+- 직접 브라우저 프로세스 종료/동일 프로필 재시작은 현재 제한으로 미검증이다. 공유 Chrome을 종료하지 않는다.
+
+## lane-stability — 최종 관측 및 인계 (2026-12-15)
+
+- 하네스, 분석기, 24개 분석기 회귀 시험과 실행 안내를 작성했다. 제품 `app/` 코드는 변경하지 않았다. 실제 워커 렌더링 때문에 메인 스레드 draws 대신 캔버스 SHA-256과 PNG를 함께 사용한다. 동일 화면 30초 이상은 `REVIEW`로 남겨 자동 PASS를 막는다. **최종 전체 실행은 `REVIEW`, 단일 soak는 `PASS`**다.
+- run8 soak는 11:42:53.225Z–12:07:34.221Z, 실측 1,480.996초다. 초반 포커스 누락 80.265초와 잘못된 중첩 배열 입력 81.478초, 합계 161.743초를 제외했다. 제외 후 벽시계 1,319.253초, 겹친 활성 표본 간격 17개를 통째로 버린 보수적 활성 시간 1,282.322초(21분 22.322초)로 20분 기준을 충족했다. 271 raw cycles 중 252회는 잘못된 배열 무동작으로 성공한 반복에 포함하지 않는다. 근거: `local/feedback/lane-stability/run8/analysis-soak.json`, `analysis-soak-exclusions.json`, `soak.jsonl`, `metrics.jsonl`, `actions.jsonl`.
+- soak 안 148표본, 최대 간격 15.566초, OOB·pageerror·수집된 명령 오류·정지 후보 0건이다. WASM 617,480,192바이트(588.875MiB) 고정, JS heap used 첫 49.985/최저 47.953/최고 53.937/끝 50.834MiB다. 후속 reload 표본을 섞지 않았으며 전체 프로세스 RSS나 누수 부재를 입증한 것은 아니다. 요청 1,050건 중 지정 제외 구간 밖은 513건이며 실행 완료 수와 다르다.
+- 실제 필드 이동 `final-move-00.png`, 줄거리 `story-entry.png`, 적 2명과 전투 메뉴 `final-move-03.png`를 확인했다. 전투 승리는 미검증이다. 공유 CDP의 별도 context, 모바일 viewport에서 확인한 결과이며 실제 iPhone/PWA·Bluetooth 패드·OS 메모리 압박을 대신하지 않는다.
+- 기존 OOB는 시작·640×480 전환 경계의 저장 관리/합성 visibility/오디오 조작과 장시간 시험에서 재현하지 못했다. CDP 종료로 불완전한 시험을 성공으로 세지 않았다. `startup-race/`와 보고서에 보존했다. 합성 `console-regression/`의 OOB 문자열은 감지 시험이며 실제 게임 재현이 아니다.
+- 게임 메뉴에서 새 저장한 `Save1.rvdata`는 172,781바이트, SHA-256 `897117c381a60eff427ec81fbcac8ee9f2e47a7532aa2b974946c8d62eb77104`다. soak 종료·reload·재가져오기·최종 단계의 해시가 동일하다. `after-reload-loaded-field.png`와 `after-reimport-retry-field.png`에서 실제 필드를 확인했다. `after-reimport-loaded-field.png`는 검은 화면이므로 성공으로 세지 않는다. 원자료는 `after-soak.json`, `after-reload.json`, `after-reimport.json`, `lifecycle-final.json`과 백업 ZIP 3개에 있다. 독립 검토 `local/feedback/lane-stability/save-lifecycle-review.json`은 JSON 9개/ZIP 3개의 일치와 CRC를 확인한 `PASS_HASH_PRESERVATION`이다.
+- 재가져오기 첫 실행은 12:08:41Z reload/import 후 12:08:53Z 시작, WASM 128MiB/AudioContext 0개/검은 화면으로 100초 이상 정체했다. 현재 로그는 OPFS mount와 canvas 크기 출력에서 멈췄으며 OOB는 없었다. `reimport-start-stall.png`와 `reimport-start-stall-log.txt`에 보존했다. 새로고침 재시도에서는 약 589MiB 정상 초기화 뒤 같은 저장으로 필드를 불러왔다. 정체 원인은 미확정이다. 가져오기 정리 순서는 정상으로 읽혔고 열린 핸들 잔존의 직접 근거는 없다. 코어 OPFS Promise/proxy 완료 대기는 조사 후보일 뿐이다.
+- 후속 정체가 있는데도 전체 PASS가 되던 분석기 문제를 `lifecycle-stall-red.txt`로 재현하고 수정했다. 최종 `run8/analysis-full.json`은 generation 4의 동일 검은 화면 109.998초/14표본을 `STALL_OUTSIDE_SOAK`로 검출한 전체 `REVIEW`다. 단일 soak는 `PASS`이며, 후속 자료를 포함하기 전의 `analysis-soak.json`은 당시 원본으로 보존했다.
+- 하네스의 이전 실행 `Found display driver` 오인식은 접두 행 제외로 수정했다. `stale-ready-regression2/`의 옛 로그만으로는 300ms timeout/종료 코드 1이다. 첫 stale-ready 시험은 PowerShell 인코딩으로 잘못된 fixture라 제외했다. 중첩 배열 무동작 명령은 `invalid-command-regression/`에서 거부/종료 코드 1을 확인했다. 별개로 앱의 시작 Promise/초기 출력만으로 준비 상태가 되어 정체 중 20초 무출력 경고가 누락되는 문제는 미해결 후속 항목이다.
+- 앱 9파일 64개 시험, 형 검사, 빌드 종료 코드 0과 분석기 24개 통과 로그를 보존했다(`unit-tests-final.txt`, `typecheck-final.txt`, `build-final.txt`, `check-exit-codes.json`, `analyzer-tests-final.txt`). 공유 Chrome mute flag 조회는 거절돼 미확인이다(`shared-chrome-mute.json`). AudioContext `sinkType: none`과 후속 초기화 `fulfilled`/`running`/`none`은 확인했다(`silent-output-verification.json`, `silent-init-registration.json`). 무음 helper PID 28120을 종료하고, 시험 context 종료 코드 0 및 등록 대상 target 소멸을 확인했다. 포트 8803 서버도 종료했으며 공유 Chrome 프로세스는 유지했다.
+- 전용 Chrome 실행 EPERM/ChromeIPC 접근 거부 때문에 실제 프로세스 종료/동일 프로필 재시작은 미검증이다. Game.exe/DLL 실행·npm install·push·배포는 하지 않았다. `git ls-files local`은 비어 있고 `local/`·`app/dist` ignore를 확인했다. 사용자 기존 `AGENTS.md` 변경은 보존했다. `REPORT-lane-stability.md`에 관측 범위의 PASS와 재가져오기 첫 실행 정체를 구분해 기록했다.
+- 최종 문서·도구 8개만 `git add`를 시도했으나 공용 Git 경로 `D:/격신프리저2/rpg-web/.git/worktrees/rpg-web-lane3/index.lock` 생성이 `Permission denied`로 실패했다(종료 코드 128). 증거: `local/feedback/lane-stability/git-add-result.txt`. 공용 `.git`은 쓰기 허용 폴더 밖이므로 우회하지 않았고 stage 추가·커밋은 하지 못했다. 기존 `AGENTS.md`는 대상에서 제외했으며 작업 파일을 그대로 남겼다. 이 보고서로 레인 결과를 인계하고 다음 단계는 진행하지 않는다.
