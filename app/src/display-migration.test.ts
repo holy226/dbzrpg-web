@@ -8,7 +8,7 @@ const record={name:'old.mkxpz',size:100,backend:'opfs' as const,label:'기존 �
 const assets=vi.fn(async()=>({font:new Blob(['noto']),license:new Blob(['OFL'])}));
 async function fixture(){const parts:Uint8Array<ArrayBuffer>[]=[];const writer=new StoredZipWriter(async b=>{parts.push(b.slice());});
   for(const [name,value]of Object.entries({'Game.ini':'Title=DBZRPG-KO-Web-v1','Game.rgss2a':'game bytes','Data/ScriptsWeb.rvdata':'scripts','Audio/BGM/test.ogg':'music','mkxp.json':JSON.stringify({windowTitle:'DBZRPG-KO-Web-v1',fontSub:['Arial>Galmuri11'],preloadScript:['keep.rb']}),'Fonts/Galmuri11.ttf':'old font'}))await writer.add(name,new Blob([value]));await writer.close();return new Blob(parts);}
-beforeEach(async()=>{disk.blob=await fixture();disk.active='old.mkxpz';disk.parts=[];disk.fail=false;disk.aborted=false;disk.commits=0;assets.mockClear();});
+beforeEach(async()=>{vi.stubGlobal('navigator',{storage:{estimate:async()=>({quota:1e10,usage:0})}});disk.blob=await fixture();disk.active='old.mkxpz';disk.parts=[];disk.fail=false;disk.aborted=false;disk.commits=0;assets.mockClear();});
 it('기존 게임 본문과 저장 식별자를 보존하고 설정·폰트만 교체한다',async()=>{
   const before=await ZipReader.open(disk.blob!);const progress:string[]=[];
   const result=await migrateDisplayBundle(record,'high',assets,s=>progress.push(s));
@@ -45,4 +45,26 @@ it('그림자 전환은 기존 프로필에도 새 정책을 쓰고 중복 파�
   expect(new TextDecoder().decode(await r.read(r.entries.find(e=>e.name===SHADOW_PATH)!))).toBe(shadowPatch(true));
   const config=JSON.parse(new TextDecoder().decode(await r.read(r.entries.find(e=>e.name==='mkxp.json')!)));
   expect(config.webTextShadow).toBe(true);
+});
+it('공간이 부족하면 새 파일과 폰트를 만들지 않고 이전을 중단한다',async()=>{
+  vi.stubGlobal('navigator',{storage:{estimate:vi.fn(async()=>({quota:1024,usage:1023}))}});
+  await expect(migrateDisplayBundle(record,'high',assets,()=>{})).rejects.toThrow('저장 공간');
+  expect(assets).not.toHaveBeenCalled();expect(disk.commits).toBe(0);expect(disk.parts).toHaveLength(0);
+});
+it('용량 확인이 실패하면 기존 번들을 보존하고 이전하지 않는다',async()=>{
+  vi.stubGlobal('navigator',{storage:{estimate:vi.fn(async()=>{throw Error('차단');})}});
+  await expect(migrateDisplayBundle(record,'high',assets,()=>{})).rejects.toThrow('저장 공간');
+  expect(assets).not.toHaveBeenCalled();expect(disk.commits).toBe(0);
+});
+it('이미 적용된 번들은 용량 조회가 막혀도 그대로 실행한다',async()=>{
+  await migrateDisplayBundle(record,'high',assets,()=>{});disk.blob=new Blob(disk.parts);disk.parts=[];assets.mockClear();
+  vi.stubGlobal('navigator',{storage:{estimate:async()=>{throw Error('차단');}}});
+  expect(await migrateDisplayBundle(record,'high',assets,()=>{})).toBe(record);expect(assets).not.toHaveBeenCalled();expect(disk.parts).toHaveLength(0);
+});
+it('용량이나 사용량이 제공되지 않으면 이전을 보류한다',async()=>{
+  for(const estimate of [{},{quota:1e10},{quota:NaN,usage:0}]){
+    vi.stubGlobal('navigator',{storage:{estimate:async()=>estimate}});
+    await expect(migrateDisplayBundle(record,'high',assets,()=>{})).rejects.toThrow('저장 공간');
+  }
+  expect(assets).not.toHaveBeenCalled();expect(disk.parts).toHaveLength(0);
 });

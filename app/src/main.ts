@@ -90,8 +90,9 @@ async function prepareSavedGame(){
   if(!await activeGame()){displayReady=true;return;}
   busy=true;$<HTMLButtonElement>('start').disabled=true;
   $('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=true);
-  try{await runFileWorker({migrate:true});displayReady=true;status('글자 설정 준비 완료 · 세이브를 유지했습니다.');}
-  catch(e){displayReady=false;status('글자 설정 적용 실패: '+(e as Error).message+' 기존 게임과 세이브는 유지했습니다. 공간과 연결을 확인하고 다시 열어 주세요.');}
+  try{try{const persistent=await navigator.storage.persist?.();diagnostics.log('storage.persist 자동 이전',persistent??'미지원');}catch(e){diagnostics.log('storage.persist 실패',e);}
+    await runFileWorker({migrate:true});displayReady=true;status('글자 설정 준비 완료 · 세이브를 유지했습니다.');}
+  catch(e){displayReady=true;status('글자 설정 적용 보류: '+(e as Error).message+' 기존 번들로 실행할 수 있습니다. 공간과 연결을 확인한 뒤 다시 열면 재시도합니다.');diagnostics.log('글자 설정 이전 보류',e);}
   finally{busy=false;$('setup').querySelectorAll('input,button').forEach(e=>(e as HTMLInputElement).disabled=false);await refresh();}
 }
 $('text-quality').addEventListener('change',async()=>{

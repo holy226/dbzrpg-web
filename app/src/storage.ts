@@ -7,6 +7,25 @@ export async function del(key:string){const d=await db();try{await new Promise<v
 export async function opfsRoot(){try{return await navigator.storage.getDirectory();}catch{return null;}}
 export async function directory(root:FileSystemDirectoryHandle,path:string){let d=root;for(const p of safePath(path).split('/'))d=await d.getDirectoryHandle(p,{create:true});return d;}
 export async function activeGame(){return kv<GameRecord>('active');}
+// 반드시 dbzrpg-game-write 잠금 안에서 호출한다. active와 세이브는 정리 대상에서 제외한다.
+export async function cleanupInterruptedGames(){
+  const active=await activeGame(),root=await opfsRoot();
+  const gameName=/^game-[0-9a-f-]{36}\.mkxpz$/i;
+  if(root){
+    for await(const [name,handle]of (root as any).entries()){
+      if(handle.kind==='file'&&((gameName.test(name)&&name!==active?.name)||/^import-[0-9a-f-]{36}\.tmp$/i.test(name)))await root.removeEntry(name);
+    }
+  }
+  const d=await db();
+  try{await new Promise<void>((resolve,reject)=>{
+    const t=d.transaction('files','readwrite'),s=t.objectStore('files'),request=s.openKeyCursor();
+    request.onsuccess=()=>{const cursor=request.result;if(!cursor)return;const key=cursor.key;
+      if(typeof key==='string'){const match=/^(game-[0-9a-f-]{36}\.mkxpz):(?:\d+|count)$/i.exec(key);if(match&&match[1]!==active?.name)s.delete(key);}
+      cursor.continue();
+    };
+    t.oncomplete=()=>resolve();t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);
+  });}finally{d.close();}
+}
 export async function createGameSink(label:string){
   const root=await opfsRoot(), name='game-'+crypto.randomUUID()+'.mkxpz';let size=0,index=0,closed=false;
   const writable=root?await(await root.getFileHandle(name,{create:true})).createWritable():null;

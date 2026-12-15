@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import {buildBundle,validateBundle} from './bundle';
-import {activeGame,createGameSink,opfsRoot} from './storage';
+import {activeGame,createGameSink,opfsRoot,cleanupInterruptedGames} from './storage';
 import {displayConfig,fetchFontAssets,normalizeTextQuality,normalizeTextShadow} from './display-profile';
 import {migrateDisplayBundle,writeDisplayBundle} from './display-migration';
 declare const self:DedicatedWorkerGlobalScope;
@@ -11,6 +11,7 @@ self.onmessage=async({data})=>{
     const tempName='import-'+crypto.randomUUID()+'.tmp',root=await opfsRoot();
     const progress=(text:string)=>self.postMessage({progress:text});
     try{
+      await cleanupInterruptedGames();
       const quality=normalizeTextQuality(data.quality),shadow=normalizeTextShadow(data.shadow),loadAssets=()=>fetchFontAssets(data.base);
       if(data.migrate){
         const game=await activeGame();

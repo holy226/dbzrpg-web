@@ -234,3 +234,12 @@
 - `browser-shadow-continuation/verification.json`은 종료 코드 0/status complete/errors 0이다. 같은 빌드의 high/on과 basic/off를 실제 재실행했다. 코어 getter probe는 high/off·basic/off에서 enabled/default/forced_true 모두 false, high/on에서 모두 true다. basic/off 실제 타이틀 640×480/WASM 589.0625MiB도 확인했다. 세 프로필의 Save1/WebSettings SHA256이 동일하다. 시험 context 종료와 기존 공유 탭 보존도 확인했다.
 - 같은 대사의 끔/켬 비교 `browser-shadow-continuation/text-crops/shadow-comparison.png`를 직접 시각 확인했다. 원본 1170×2532의 동일 좌표를 자른 3배 확대이며 off의 단일 획/on의 겹친 그림자가 구분된다. 원본 경로·좌표·해시는 manifest.json에 있다. 타이틀·대사·옵션의 실제 PNG를 REPORT-phase8.md에 연결했다.
 - 최종 빌드 f8464600865fe4a8, 앱 index-NNYLXe7h.js SHA256 6a4aacbf18442f824a2a365eb6d3f34faa4e975ef95f52cc071036514b2b228a. `scope-audit-shadow.json`에서 local 추적 0·배포 게임 자료 0·diff 검사 통과를 확인했다. 원본 Windows 실행 파일/DLL·push·배포는 실행하지 않았고 .git 쓰기 제한으로 변경은 미커밋 상태로 인계한다. 실제 iPhone/오프라인 재실행 미검증 범위를 보고서에 명시했다. phase8과 사용자 추가 요구를 마무리하며 다음 단계는 진행하지 않는다.
+
+## 2026-12-15 — lane/offline
+
+- 자동 이전 전에 저장 공간(현재 번들 크기 + 16MiB)을 확인하도록 추가했다. 조회 실패·용량 부족이면 이전을 보류하고 기존 번들 시작을 허용한다. 자동 이전의 `storage.persist()` 요청 결과도 진단에 남긴다. 용량 guard 제거 시 회귀 3개 실패, 복원 후 10개 통과를 기록했다(`local/feedback/lane-offline/red-unit.log`, `green-unit.log`).
+- 페이지 종료로 남은 OPFS 게임/가져오기 임시 파일과 IDB의 count 없는 조각을 다음 쓰기 작업 전에 정리한다. active와 세이브는 제외한다. 정리 전 고아 출력이 남는 실패와 정리 후 복구 결과를 보존했다(`before-cleanup-results.json`, `recovery-final-results.json`). 복구 전용 시험은 OPFS·IDB 2개 통과했다. 재시도 중 실제 backend 용량 초과로 원본을 유지하는 경로도 확인했다.
+- 실제 SW의 설치→페이지 종료→서버 연결 차단 + CDP offline→재실행→옛 실물 번들 자동 이전→실제 게임 화면을 독립 context에서 확인했다(`offline-only-results.json`, `offline-reopen-start-canvas.png`). SW 탐색 응답 200·COOP/COEP 헤더·갱신 버튼의 ‘서버에 닿지 않습니다’ 표시를 기록했다. 저용량에서도 옛 Galmuri 번들의 실제 화면을 확인했다(`low-space-old-bundle-canvas.png`).
+- 독립 검토의 시험 성공 조건 지적 2건을 반영해 시작 호출/playing 클래스 대신 캔버스 픽셀·글꼴 준비 로그·오류 안내를 검사한다. 중간 동일 context 연속 실행의 검정 화면 실패는 원인 미확정으로 보존했다(`strict-shared-results.json`). 최종 하네스는 시나리오별 context를 사용한다. 실기 iPhone/PWA와 장시간 반복 실행은 검증하지 않았다.
+- 최종 앱 단위시험 17파일 134개·타입 검사·빌드가 종료 코드 0이다(`unit-final.log`, `typecheck-final.log`, `build-final.log`). 보고서 `REPORT-lane-offline.md`에 변경, 증거, 중간 실패와 한계를 기록했다. 새 Ruby 패치와 DISPLAY_PROFILE 변경은 없다.
+- 최종 브라우저 검증은 분리 재실행을 포함해 5종 모두 통과했다(`verification-summary.json`). 마지막 오프라인 단독 재시험은 종료 코드 0, 자동 이전 완료·실제 게임 프레임 52.8초·오프라인 새 판 안내를 확인했다(`offline-final-results.json`, `browser-offline-final.log`). 단일 전체 명령의 5/5 결과로 표시하지 않는다. 시험 페이지 0개, 추적 게임 자료 0개, 배포 게임 자료 0개, diff 검사 종료 코드 0을 확인했다(`scope-audit.json`). 변경은 미커밋으로 인계하며 이 레인 작업을 종료한다.

@@ -5,7 +5,7 @@ import {displayConfig,FONT_PATH,FONT_LICENSE_PATH,DISPLAY_PROFILE,SHADOW_PATH,sh
 
 export async function migrateDisplayBundle(record:GameRecord,quality:TextQuality,loadAssets:()=>Promise<FontAssets>,progress:(text:string)=>void,shadow=false):Promise<GameRecord>{
   progress('글자 설정 확인 중…');
-  const reader=await validateBundle(await gameBlob(record));
+  const blob=await gameBlob(record),reader=await validateBundle(blob);
   const entry=reader.entries.find(e=>e.name==='mkxp.json')!;
   if(entry.size>1048576)throw Error('게임 설정 파일이 너무 큽니다.');
   const original=JSON.parse(new TextDecoder().decode(await reader.read(entry)));
@@ -18,6 +18,12 @@ export async function migrateDisplayBundle(record:GameRecord,quality:TextQuality
     const patch=reader.entries.find(e=>e.name===SHADOW_PATH)!;
     if(patch.size<65536&&new TextDecoder().decode(await reader.read(patch))===shadowPatch(shadow))return record;
   }
+  // 원본과 새 출력이 동시에 존재하므로 새 번들 전체와 글꼴·메타데이터 여유가 필요하다.
+  let estimate:StorageEstimate;
+  try{estimate=await navigator.storage.estimate();}catch{throw Error('저장 공간을 확인할 수 없어 글자 설정 이전을 미뤘습니다.');}
+  const required=blob.size+16*1048576;
+  if(!Number.isFinite(estimate.quota)||!Number.isFinite(estimate.usage)||estimate.quota!-estimate.usage!<required)
+    throw Error('저장 공간이 부족하거나 확인되지 않아 글자 설정 이전을 미뤘습니다.');
   const assets=await loadAssets();
   // 기존 파일은 마지막 active 전환까지 유지한다. 세이브 디렉터리는 열지 않는다.
   const sink=await createGameSink(record.label);
