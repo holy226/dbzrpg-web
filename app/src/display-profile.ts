@@ -5,6 +5,7 @@ import layoutSource from '../../patches/screen_layout.rb?raw';
 import imageTextSource from '../../patches/image_text.rb?raw';
 import shadowSource from '../../patches/text_shadow.rb?raw';
 import messageSpacingSource from '../../patches/message_spacing.rb?raw';
+import kanjiTextSource from '../../patches/kanji_text.rb?raw';
 export type TextQuality='high'|'basic';
 export const TEXT_QUALITY_KEY='text-quality';
 export const TEXT_SHADOW_KEY='text-shadow';
@@ -24,7 +25,8 @@ export function webPatches(shadow:boolean):Record<string,string>{
     'Web/performance.rb':performanceSource.replace(/\r\n/g,'\n'),
     'Web/screen_layout.rb':layoutSource.replace(/\r\n/g,'\n'),
     'Web/image_text.rb':imageTextSource.replace(/\r\n/g,'\n'),
-    'Web/message_spacing.rb':messageSpacingSource.replace(/\r\n/g,'\n')};
+    'Web/message_spacing.rb':messageSpacingSource.replace(/\r\n/g,'\n'),
+    'Web/kanji_text.rb':kanjiTextSource.replace(/\r\n/g,'\n')};
 }
 export function renderSize(quality:TextQuality){return quality==='high'?{width:1280,height:960}:{width:640,height:480};}
 export async function readBundleTextQuality(blob:Blob):Promise<TextQuality>{

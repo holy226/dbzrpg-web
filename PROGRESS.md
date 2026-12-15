@@ -274,3 +274,11 @@
 - 새 patches/message_spacing.rb로 행 시작의 명시된 화자「 형식에 간격 추가. 실제 대사·Ruby 6종 회귀 검사 통과. Noto 구분자 소실과 구분자 없는 특정 원문은 재현하지 못했다. 앱·Python preload 등록, DISPLAY_PROFILE 유지. 번들 이전 필요.
 - 첫 글자 잘림은 재현 실패·미해결. 실제 첫 글자 소의 경계/안쪽 Bitmap 표시 픽셀 차이 0개였으나 전체 대화창의 해결 증거가 아니다. 좌표·여백 추측 수정은 하지 않았다.
 - 최종 앱 150시험, Python 15시험·20 subtest, build/typecheck 통과. 게임 자료 추적·배포물 0, 원본 번들 해시 보존, 자기 시험 페이지 0 확인. 상세 실패·범위·전후 캡처는 REPORT-qa1.md. QA1 전체 완료로 판정하지 않으며 지휘자 검토용으로 미커밋 인계하고 다음 단계는 진행하지 않는다.
+
+## 2026-12-16 — QA2 완료 및 인계
+
+- 새 patches/kanji_text.rb로 카드 시트의 한자 24칸을 원래 blt 위치에 Noto로 직접 그린다. 주황 아이콘·ZⅡ·다른 시트·부분 영역은 보존한다. Bitmap 교체·native hires 연결은 하지 않는다. 원본 검정색·투명 배경 및 기존 Noto 서브셋의 24자 포함을 확인했다.
+- 실제 코어 시험에서 Font 참조 복원 실패와 draw_text 알파 무시를 발견해 수정했다. font.dup으로 복원하고 반투명 blt는 원본 경로로 보존한다. 앱·Python preload 등록, DISPLAY_PROFILE 유지. 번들 이전 필요.
+- 무음 공유 Chrome, 포트 8823에서 필드·상태 전후 및 확대 크롭, GC 후 필드 총 5장 확보. 24자 각각 표시·32×32 경계·Font 복원·투명도를 검사하고 dispose/Cache.clear/GC.start/시트 재읽기 24회 통과. 실제 세이브 해시 보존. local/feedback/qa2/assertions.json, result.json, compare-field.png, compare-status.png.
+- 앱 20파일 153시험, Python 24시험, typecheck/build, 실제 코어 판정기 통과. 초기 저장 공간 부족에 따른 대용량 자동 이전 보류와 하네스 실패 기록을 보존했다. 최종 게임 화면은 현재 패치가 들어 있는 로컬 시험 번들로 검증했으며 실제 대용량 자동 이전 성공을 주장하지 않는다.
+- 자기 시험 context와 서버를 종료했다. 게임 자료 Git 추적·배포물 0, diff 검사 통과. REPORT-qa2.md에 구현·원본 목록·증거·중간 실패·범위를 기록했다. 지휘자 검토용 미커밋 인계, 다음 단계는 진행하지 않는다.
