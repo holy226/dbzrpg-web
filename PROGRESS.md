@@ -85,3 +85,16 @@
 - 반복 실행 중 한 번 WASM memory access out of bounds가 발생했고 진단에 표시됐다. 실패 증거는 local/feedback/phase3/runtime-error/에 보존했다. 서비스워커 제어 페이지 reload 탐색 대기도 초기 시험에서 시간 초과가 났다. 둘 다 원인 미확정이며 REPORT-phase3.md에 한계와 함께 기록했다.
 - 읽기 전용 별도 코드 검토 완료. 게임 자료는 local/에만 있으며 git ls-files local 결과 없음, local/과 app/dist 무시 확인. 기존 .claude/와 tools/_live.mjs는 수정하지 않았다. 게임 EXE/DLL 실행, 커밋, 푸시, 배포는 하지 않았다.
 - REPORT-phase3.md를 작성했다. 실제 아이폰 수정판 진단 기록, Safari 메모리/워커 제약, 장시간 안정성은 미확인이다. 이 단계에서 멈추고 Claude의 검토를 기다린다.
+
+## phase4 — 화면 확대와 로딩 측정 (2026-12-15)
+
+- iphone2.txt를 읽고 플레이 중 제목·상태·안내를 숨겼다. 세로 게임 390×292.5/아래 큰 패드, 가로 게임 520×390/좌우 패드, safe-area, pixelated, 작은 저장·소리·진단 버튼과 manifest orientation any를 구현했다.
+- 제공 WasmFS를 계측해 실제 게임 읽기가 동기 핸들이 아닌 Blob.slice/arrayBuffer 경로임을 확인했다. 시험 묶음 441,422,259바이트·1,248개 ZIP 엔트리는 전부 무압축이었다. path cache는 이미 활성화되어 있었다. 프레임스킵·오디오/video·WASM 메모리는 임의로 바꾸지 않았다.
+- 빌드 시 64KiB × 8블록 LRU 캐시를 읽기 함수에 삽입한다. 보관 버퍼는 JS 실행 문맥당 최대 512KiB다. 게임 전체를 메모리에 복사하지 않는다. 원본 public 실행기 JS/WASM과 세이브 쓰기 경로는 변경하지 않았다.
+- 메뉴 확인 뒤 새 게임 결정 한 번 → 첫 설명창 검출은 13.880→6.336초였다. 구간 실제 Blob 읽기는 24,226→3,189회, Promise 누적 대기는 7.327→0.566초였다. 초기 Numeric 준비 로그 14.596→10.463초, path cache는 약 8초로 남았다. 관측 간격 약 0.6초다. 근거: local/feedback/phase4/controlled-baseline/, controlled-cached-retry/, performance-summary.json.
+- 선읽기로 시작→첫 설명창의 실제 읽은 바이트는 약 81.8→193.7MB로 증가했다. WASM 표시는 전후 589MB다. CPU 프로파일은 남겼지만 Ruby 연산/스레드 대기를 정확히 분리하지 못했다. 아이폰 개선 폭은 미확인이다.
+- 형 검사, 7개 파일 32개 단위 시험, 빌드 통과. 증거: local/feedback/phase4/typecheck.txt, unit-tests.txt, build.txt. 캐시 실패 검출은 cache-red.txt.
+- CDP 127.0.0.1:9222 HeadlessChrome 158에서 실제 OPFS 게임으로 세로/가로/safe-area 크기·패드 위치, 진단 복사/닫기, 저장 관리 창/계속, 방향+결정 멀티터치, 오프라인 캐시를 확인했다. 최종 UI pageErrors=[]/runnerNotice 빈 문자열. 증거: verification.json, final-runner-log.txt, portrait.png(390×844), landscape.png(844×390), *-safearea.png, diagnostics-landscape.png, pause-landscape.png.
+- 초기 프로파일의 CDP 워커 평가 대기, 초기 메뉴/대사 검출 기준 오류는 최종 수치에서 제외했다. 단일 결정 비교의 캐시판 한 번은 화면 준비 90초 시간 초과였다. 당시 진단 미보존으로 원인은 미확정이다(controlled-cached/timeout.txt). 실패 보존을 보완한 재시험은 통과했다. 실제 iPhone/PWA 회전·8BitDo·장시간 안정성·전체 게임/세이브 수명 주기는 재확인 항목이다.
+- 독립 읽기 전용 검토의 Critical/Important/Minor 지적은 없었다(review.txt). 게임 자료는 local/에만 있고 git 추적이 없으며 local/과 app/dist 무시를 확인했다. 기존 .claude/는 수정하지 않았다. EXE/DLL 실행·폴더 밖 변경·커밋·푸시·배포는 하지 않았다.
+- REPORT-phase4.md를 작성했다. 이 단계에서 멈추며 커밋·배포는 Claude가 검토한다.
