@@ -41,3 +41,5 @@ canvas:focus{outline:none}
  .playing .play-tools{right:8px;top:8px;justify-content:flex-end;gap:4px}
  .playing .play-tools button{padding:5px 6px;background:#1d3144bb}
 }
+/* iOS 26 Safari는 화면 맨 위 내용에 흐림 효과를 씌운다. 세로 플레이 중 게임 화면을 그 아래로 내린다. */
+@media (orientation:portrait){.playing main{padding-top:calc(env(safe-area-inset-top) + 28px)}}
