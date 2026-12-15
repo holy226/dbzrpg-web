@@ -1,0 +1,45 @@
+// 진단은 메모리에만 보관한다. 게임 파일·비밀번호를 기록하거나 전송하지 않는다.
+function describe(value:unknown):string {
+  if(value instanceof Error)return value.stack??`${value.name}: ${value.message}`;
+  if(typeof value==='string')return value;
+  try{const seen=new WeakSet<object>();return JSON.stringify(value,(_,v)=>{
+    if(typeof v==='bigint')return String(v);
+    if(v&&typeof v==='object'){if(seen.has(v))return '[순환 참조]';seen.add(v);}return v;
+  })??String(value);}catch{return '[직렬화 불가]';}
+}
+export class Diagnostics {
+  private lines:string[]=[];
+  private listeners=new Set<()=>void>();
+  private timer?:ReturnType<typeof setTimeout>;
+  private outputs=0;
+  private ready=false;
+  private failed=false;
+  notice='';phase='대기 중';
+  text(){return this.lines.join('\n');}
+  subscribe(fn:()=>void){this.listeners.add(fn);fn();return ()=>{this.listeners.delete(fn);};}
+  private update(){for(const fn of this.listeners)fn();}
+  log(source:string,...values:unknown[]){
+    const stamp=new Date().toISOString();
+    for(const line of values.map(describe).join(' ').split(/\r?\n/))this.lines.push(`[${stamp}] [${source}] ${line.slice(0,4000)}`);
+    this.lines=this.lines.slice(-400);this.update();
+  }
+  stage(message:string){this.phase=message;this.log('단계',message);}
+  begin(){clearTimeout(this.timer);this.outputs=0;this.ready=false;this.failed=false;this.notice='';
+    this.stage('실행 환경 확인 중…');this.timer=setTimeout(()=>{
+      if(this.failed)return;
+      if(!this.outputs||!this.ready){this.notice=!this.outputs?'20초 동안 실행기 출력이 없습니다. 로딩 또는 워커 초기화가 멈췄을 수 있습니다.':'20초가 지났지만 실행기 준비가 끝나지 않았습니다.';this.log('주의',this.notice);}
+    },20000);
+  }
+  started(){this.ready=true;this.stage('실행기 시작 호출 완료 · 게임 화면을 확인해 주세요.');if(!this.failed&&this.outputs)this.notice='';this.update();}
+  runner(kind:'print'|'printErr',...values:unknown[]){this.outputs++;if(this.ready&&!this.failed)this.notice='';this.log('실행기 '+kind,...values);}
+  fail(error:unknown){this.failed=true;clearTimeout(this.timer);this.notice='실행 오류: '+describe(error);this.log('오류',error);}
+  install(target:EventTarget,host:Pick<Console,'log'|'warn'|'error'>=console){
+    const originals={log:host.log,warn:host.warn,error:host.error};
+    for(const level of ['log','warn','error'] as const){const original=host[level];host[level]=(...args:unknown[])=>{this.log('console.'+level,...args);original.apply(host,args);};}
+    const error=(e:Event)=>{const v=e as ErrorEvent;this.fail(v.error??`${v.message??'리소스 로딩 실패'} ${v.filename??''}:${v.lineno??''}`);};
+    const rejection=(e:Event)=>this.fail((e as PromiseRejectionEvent).reason);
+    target.addEventListener('error',error);target.addEventListener('unhandledrejection',rejection);
+    return ()=>{Object.assign(host,originals);target.removeEventListener('error',error);target.removeEventListener('unhandledrejection',rejection);};
+  }
+}
+export const diagnostics=new Diagnostics();

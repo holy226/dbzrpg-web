@@ -3,6 +3,10 @@ import { activeGame, listSaves, restoreSaves, savePath } from './storage';
 import { GameRunner } from './runner';
 import { controls, InputMux, bindControls } from './controls';
 import { ZipReader, StoredZipWriter } from './archive';
+import {diagnostics} from './diagnostics';
+import {recordEnvironment} from './capabilities';
+
+diagnostics.install(window);
 
 const $=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" id="offline">준비 중</span></header>
@@ -10,12 +14,25 @@ $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" 
 <form id="zip-form"><label for="original">① 원본 ZIP</label><input id="original" type="file" accept=".zip" required><label for="patch">② 한국어화 패치 ZIP</label><input id="patch" type="file" accept=".zip" required><label for="password">패치 비밀번호</label><input id="password" type="password" autocomplete="off" required><p><small>비밀번호는 변환에만 사용하며 보관하지 않습니다. 약 1GB 이상의 여유 공간을 권장합니다.</small></p><button class="primary" type="submit">게임 묶음 만들기</button></form>
 <details><summary>PC에서 만든 .mkxpz 넣기</summary><input id="bundle" type="file" accept=".mkxpz"><p><small>phase1 웹 패치를 적용한 묶음을 선택하세요.</small></p></details></section>
 <section class="card" id="ready" hidden><h2>플레이할 준비가 됐어요</h2><p id="game-info"></p><button id="start" class="primary">게임 시작 · 소리 켜기</button><details><summary>게임 파일 다시 넣기</summary><button id="replace">파일 선택 화면 열기</button></details></section>
+<aside id="runner-state" role="status" aria-live="polite"><strong id="runner-phase">대기 중</strong><p id="runner-notice" role="alert" hidden></p></aside>
 <div id="screen"><canvas id="canvas" width="640" height="480" tabindex="0"></canvas></div>
 <section id="play"><div id="pad"><div class="dpad">${['up','left','down','right'].map(button).join('')}</div><div class="actions">${['menu','fast','cancel','confirm'].map(button).join('')}</div><div class="extras">${['l','y','z','r','start'].map(button).join('')}</div></div><span id="gamepad" class="muted"></span><div class="toolbar"><button id="pause">일시정지 / 저장 관리</button><button id="sound">소리 켜기</button></div><small>A 결정 · B 취소 · X 메뉴 · C 고속/정렬<br>물리 게임패드는 표준 모드로 연결하세요.</small></section>
 <p id="status" role="status" aria-live="polite"></p>
+<details id="diagnostics"><summary>진단 기록 <span id="diagnostic-count"></span></summary><p><small>최근 400줄을 이 화면에만 보관합니다. 검은 화면이면 복사해서 전달해 주세요.</small></p><button id="copy-diagnostics" type="button">복사</button><span id="copy-status" role="status"></span><textarea id="diagnostic-log" readonly aria-label="진단 기록 내용" spellcheck="false"></textarea></details>
 <details id="help"><summary>오프라인과 저장 안내</summary><p>Safari 공유 → 홈 화면에 추가로 설치하세요. 화면 위의 ‘오프라인 준비 완료’를 확인한 뒤 네트워크를 끄세요. 다시 열 때 게임 시작 버튼을 누르면 소리가 켜집니다.</p><p>게임 안 저장을 사용하세요. 브라우저/앱을 닫고 다시 열어도 저장을 유지합니다. 홈 화면 아이콘 삭제, 사이트 데이터 삭제, 기기 용량 부족 때의 데이터 보존은 보장할 수 없으므로 백업을 내려받으세요.</p><p><a href="./licenses/NOTICE.txt">라이선스 고지</a></p></details></main>
 <div id="overlay" hidden><section class="card"><h2>일시정지</h2><div class="toolbar"><button id="resume" class="primary">게임 계속</button><button id="export">세이브 내보내기</button></div><label for="restore">세이브 ZIP 가져오기</label><input id="restore" type="file" accept=".zip"><p class="muted">같은 슬롯은 백업 파일로 교체됩니다. 복원한 뒤 페이지를 다시 열어 주세요.</p><p id="save-status" role="status"></p><button id="reload" hidden>저장 완료 · 다시 열기</button></section></div>`;
 function button(id:string){const c=controls[id as keyof typeof controls];return `<button type="button" data-control="${id}" aria-label="${c.label}">${c.label}</button>`;}
+let diagnosticFrame=0;
+diagnostics.subscribe(()=>{if(diagnosticFrame)return;diagnosticFrame=requestAnimationFrame(()=>{diagnosticFrame=0;
+  const text=diagnostics.text(),area=$<HTMLTextAreaElement>('diagnostic-log');
+  // 기록이 추가되어도 사용자가 복사하려고 선택한 범위를 유지한다.
+  const selected=document.activeElement===area,start=area.selectionStart,end=area.selectionEnd,scroll=area.scrollTop;
+  if(area.value!==text){area.value=text;if(selected){area.setSelectionRange(start,end);area.scrollTop=scroll;}else area.scrollTop=area.scrollHeight;}
+  $('diagnostic-count').textContent=`(${text?text.split('\n').length:0}줄)`;
+  $('runner-phase').textContent=diagnostics.phase;$('runner-notice').textContent=diagnostics.notice;$('runner-notice').hidden=!diagnostics.notice;
+});});
+$('copy-diagnostics').onclick=async()=>{const text=diagnostics.text();try{await navigator.clipboard.writeText(text);$('copy-status').textContent=' 복사했습니다.';}catch(e){diagnostics.log('복사 실패',e);const area=$<HTMLTextAreaElement>('diagnostic-log');area.focus();area.select();area.setSelectionRange(0,area.value.length);$('copy-status').textContent=' 자동 복사가 차단됐습니다. 아래 기록을 길게 눌러 복사해 주세요.';}};
+void recordEnvironment().catch(e=>diagnostics.log('환경 검사 실패',e));
 const runner=new GameRunner(), mux=new InputMux((b,d)=>runner.input(b,d));let busy=false,running=false;
 const status=(s:string)=>{$('status').textContent=s;};
 bindControls($('pad'),mux,s=>{$('gamepad').textContent=s;});
@@ -28,7 +45,7 @@ async function importGame(data:Record<string,unknown>){if(busy)return;busy=true;
 $('zip-form').addEventListener('submit',e=>{e.preventDefault();const original=$<HTMLInputElement>('original').files?.[0],patch=$<HTMLInputElement>('patch').files?.[0],password=$<HTMLInputElement>('password').value;$<HTMLInputElement>('password').value='';if(original&&patch)void importGame({original,patch,password});});
 $('bundle').addEventListener('change',()=>{const bundle=$<HTMLInputElement>('bundle').files?.[0];if(bundle)void importGame({bundle});});
 $('replace').onclick=()=>{$('setup').hidden=false;$('ready').hidden=true;};
-$('start').onclick=async()=>{if(running)return;void runner.unlockAudio().catch(()=>{});$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;await runner.start(game,$<HTMLCanvasElement>('canvas'));running=true;status('');await runner.unlockAudio();}catch(e){status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}};
+$('start').onclick=async()=>{if(running)return;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;await runner.start(game,$<HTMLCanvasElement>('canvas'));running=true;status('');await runner.unlockAudio();}catch(e){diagnostics.fail(e);status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}};
 $('sound').onclick=()=>{void runner.unlockAudio().catch(e=>status('소리 시작 실패: '+e.message));};
 document.addEventListener('pointerdown',()=>{if(running)void runner.unlockAudio().catch(()=>{});},{passive:true});
 $('pause').onclick=()=>{mux.clear();runner.pause();$('overlay').hidden=false;};$('resume').onclick=()=>{$('overlay').hidden=true;runner.resume();};

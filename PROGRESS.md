@@ -73,3 +73,15 @@
 - 시연 사이트 Unlicense와 mkxp-z GPL-2.0-or-later를 구분해 고지했다. 배포 전 전체 실행기 종속성 고지/대응 소스 검토는 Claude에게 남겼다.
 - app/public/의 게임 파일 없음과 local/node_modules/dist git 제외를 확인했다. 기존 미추적 .claude/는 수정하지 않았다.
 - KO_PATCH_PW가 프로세스/사용자/시스템 환경에 없어 원래 암호 ZIP의 정상 비밀번호 전체 흐름은 미완료다. 실제 iPhone/8BitDo/브라우저 프로세스 재시작/강제 종료도 미확인이다. REQUESTS.md와 REPORT-phase2.md에 분리해 기록하고 이 단계에서 멈춘다.
+
+## phase3 — 아이폰 검은 화면 진단 (2026-12-15)
+
+- local/feedback/iphone1.txt를 읽고 app/에 최근 400줄 진단 수집, 환경 검사, 접이식 기록/복사, 화면 상단 로딩 단계·오류·20초 무출력 경고를 추가했다. 실행기 print/printErr와 전역 예외를 수집하며 늦은 정상 출력 때 지연 경고만 해제한다.
+- 별도 워커에서 OPFS 동기 핸들 쓰기·flush·읽기를 실제 검사한다. 실패/5초 시간 초과 시 메모리 실행으로 대체하고 이유와 메모리 부담을 기록한다. 기존 세이브 복원/기존 저장소로의 주기 기록 경로를 유지했다.
+- site/nostalgist, mkxp-z libretro/그래픽 선택, 제공 실행기의 OPFS·공유 WASM 메모리·pthread 코드를 조사했다. 아이폰 원인은 미확정이다. 제공 JS에서 확인한 Wake Lock Promise 거절 누락은 실제 실패 시험 뒤 수정했다.
+- 최종 형 검사, 단위 26개, app 빌드 통과. 증거: local/feedback/phase3/typecheck.txt, unit-tests.txt, build.txt.
+- CDP 127.0.0.1:9222 HeadlessChrome 158, 390×844에서 시작 화면/환경/펼치기/실제 복사/전역 로그·예외/400줄 제한, 실제 게임 OPFS 실행과 오프닝 렌더링을 확인했다. 최종 pageErrors=[], runnerNotice 빈 문자열. 증거: verification.json, diagnostics-mobile.png, error-mobile.png, game-mobile.png, runner-log.txt.
+- WASM 다운로드 지연을 주어 20초 무출력 경고를 확인했고, 복사 권한 거절 시 수동 선택 유지도 확인했다. 증거: failure-verification.json, timeout-mobile.png, timeout-log.txt. 재현 스크립트는 local/feedback/phase3/check.mjs와 failure-check.mjs.
+- 반복 실행 중 한 번 WASM memory access out of bounds가 발생했고 진단에 표시됐다. 실패 증거는 local/feedback/phase3/runtime-error/에 보존했다. 서비스워커 제어 페이지 reload 탐색 대기도 초기 시험에서 시간 초과가 났다. 둘 다 원인 미확정이며 REPORT-phase3.md에 한계와 함께 기록했다.
+- 읽기 전용 별도 코드 검토 완료. 게임 자료는 local/에만 있으며 git ls-files local 결과 없음, local/과 app/dist 무시 확인. 기존 .claude/와 tools/_live.mjs는 수정하지 않았다. 게임 EXE/DLL 실행, 커밋, 푸시, 배포는 하지 않았다.
+- REPORT-phase3.md를 작성했다. 실제 아이폰 수정판 진단 기록, Safari 메모리/워커 제약, 장시간 안정성은 미확인이다. 이 단계에서 멈추고 Claude의 검토를 기다린다.

@@ -47,3 +47,11 @@ npm.cmd run build
 - `tools/harness-phase2.mjs`: 390×844 터치, 실제 파일 선택, 게임/오프라인 시험. `--zips`는 `KO_PATCH_PW` 환경변수만 사용한다. `--local-patch`는 암호가 없는 별도 시험 ZIP으로 변환 로직을 검증하며 원래 암호 ZIP 시험을 대체하지 않는다.
 
 ZIP64/분할 ZIP/AES 암호 ZIP은 지원하지 않는다. 제공된 패치 ZIP은 ZipCrypto+deflate 형식이다. 게임자료를 `public/`나 `dist/`에 복사하지 않는다. 라이선스는 `public/licenses/NOTICE.txt`를 참고한다.
+
+## 아이폰 검은 화면 진단 (phase3)
+
+게임 화면 위에 현재 단계와 오류를 표시한다. 화면 아래 「진단 기록」을 펼쳐 「복사」를 누르면 최근 400줄을 전달할 수 있다. 자동 복사가 거절되면 기록을 선택하고 길게 눌러 복사한다. 기록은 메모리에만 있으며 새로 열면 초기화된다. 자동 전송은 하지 않는다.
+
+별도 워커에서 OPFS 동기 핸들의 쓰기·flush·읽기를 시험한다. 실패하거나 5초 안에 응답하지 않으면 게임 전체를 메모리에 읽는 방식으로 전환한다. 세이브는 기존 저장소에서 읽고 주기적으로 돌려쓴다. 이 방식은 약 421MiB의 게임과 WASM 메모리가 함께 필요하므로 아이폰에서 메모리 부족까지 해결한다고 보장하지 않는다.
+
+실행기 JS의 `PlatformEmscriptenDoSetWakeLock`에는 권한 요청 Promise의 거절을 진단 출력으로 바꾸는 보정이 있다. `request("screen")`의 거절을 catch해 `err`에 남기고 null을 반환하며, 해제 때 `sentinel?.release()`로 처리한다. 실행기 파일을 교체할 때 이 보정을 유지해야 한다. `runner-wakelock.test.mjs`가 실제 제공 JS의 해당 함수를 실행해 회귀를 검사한다.

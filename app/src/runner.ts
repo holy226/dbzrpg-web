@@ -1,5 +1,7 @@
 import { Nostalgist } from 'nostalgist';
 import {trackAudio,wakeAudio}from './audio';
+import {diagnostics} from './diagnostics';
+import {canMountOpfs,probeSyncAccess} from './capabilities';
 import { type GameRecord, directory, gameBlob, opfsRoot, listSaves, restoreSaves, savePath } from './storage';
 const MOUNT='/nostalgist/persistent';
 export class GameRunner {
@@ -9,15 +11,29 @@ export class GameRunner {
   private restoring=false;
   private flushQueue:Promise<void>=Promise.resolve();
   async start(record:GameRecord,canvas:HTMLCanvasElement){
+    diagnostics.begin();
+    try{
     trackAudio();
-    const root=await opfsRoot(),useOpfs=record.backend==='opfs'&&!!root;this.fallback=!useOpfs;
+    const root=await opfsRoot(),probe=await probeSyncAccess(),useOpfs=canMountOpfs(record.backend,!!root,probe);this.fallback=!useOpfs;
+    diagnostics.log('실행 환경',{backend:record.backend,useOpfs,gameBytes:record.size,crossOriginIsolated:globalThis.crossOriginIsolated,SharedArrayBuffer:typeof SharedArrayBuffer,wasmInitialMiB:128,wasmMaximumMiB:2048});
     if(!crossOriginIsolated)throw Error('오프라인 준비 후 페이지를 다시 열어 주세요. 격리 실행 환경이 필요합니다.');
+    if(typeof SharedArrayBuffer==='undefined')throw Error('SharedArrayBuffer가 없어 공유 메모리 실행기를 시작할 수 없습니다.');
+    if(!useOpfs)diagnostics.log('메모리 대체',probe.reason,'게임 전체를 메모리로 읽습니다. 아이폰 메모리 부족으로 종료될 수 있습니다.');
+    canvas.addEventListener('webglcontextcreationerror',e=>diagnostics.fail('WebGL 생성 실패: '+(e as WebGLContextEvent).statusMessage));
+    canvas.addEventListener('webglcontextlost',()=>diagnostics.fail('WebGL 컨텍스트를 잃었습니다. 페이지를 다시 열어 주세요.'));
     if(useOpfs)for(const p of ['saves/mkxp-z','states/mkxp-z','system/mkxp-z'])await directory(root!,p);
     const base=new URL(import.meta.env.BASE_URL,location.href);
+    diagnostics.stage(useOpfs?'실행기 받는 중 · OPFS 직접 실행…':'게임을 메모리로 읽는 중…');
+    const rom=useOpfs?undefined:{fileName:'dbzrpg.mkxpz',fileContent:await gameBlob(record)};
+    diagnostics.stage('실행기 받는 중 · WASM/워커 초기화 대기…');
     this.instance=await Nostalgist.prepare({
       core:{name:'mkxp-z',js:new URL('runner/mkxp-z_libretro.js',base).href,wasm:new URL('runner/mkxp-z_libretro.wasm',base).href},
-      rom:useOpfs?undefined:{fileName:'dbzrpg.mkxpz',fileContent:await gameBlob(record)},element:canvas,size:{width:640,height:480},
-      emscriptenModule:{noExitRuntime:true,preRun:[(module:any)=>{if(useOpfs)module.ENV.OPFS_MOUNT=MOUNT;}],print:(s:string)=>console.log(s),printErr:(s:string)=>console.warn(s)},
+      rom,element:canvas,size:{width:640,height:480},
+      emscriptenModule:{noExitRuntime:true,preRun:[(module:any)=>{diagnostics.stage('실행기 초기화 중 · 파일 시스템 준비…');if(useOpfs)module.ENV.OPFS_MOUNT=MOUNT;}],
+        print:(...s:unknown[])=>diagnostics.runner('print',...s),printErr:(...s:unknown[])=>diagnostics.runner('printErr',...s),
+        onAbort:(reason:unknown)=>diagnostics.fail(reason),onExit:(code:number)=>diagnostics.fail('실행기가 종료되었습니다: '+code),
+        onRuntimeInitialized:()=>diagnostics.stage('WASM 초기화 완료 · 게임 파일 준비 중…'),
+        setStatus:(s:string)=>{if(s)diagnostics.stage('실행기: '+s);}},
       retroarchConfig:{savefile_directory:MOUNT+'/saves/mkxp-z',savestate_directory:MOUNT+'/states/mkxp-z',system_directory:useOpfs?MOUNT+'/system/mkxp-z':'/home/web_user/retroarch/userdata/system',log_verbosity:true,libretro_log_level:1,frontend_log_level:1,
         input_player1_a:'z',input_player1_b:'x',input_player1_x:'shift',input_player1_y:'a',input_player1_l3:'s',input_player1_r3:'d',input_player1_l:'q',input_player1_r:'w',input_player1_l2:'ctrl',input_player1_r2:'rshift',input_player1_start:'alt',input_player1_joypad_index:0,
         ...Object.fromEntries(['a','b','x','y','l','r','l2','r2','l3','r3','start','select','up','down','left','right'].flatMap(b=>[[`input_player1_${b}_btn`,'nul'],[`input_player1_${b}_axis`,'nul']])),
@@ -29,8 +45,11 @@ export class GameRunner {
       const fs=this.instance.getEmscriptenFS();fs.mkdirTree(MOUNT+'/saves/mkxp-z');
       for(const [p,b]of Object.entries(await listSaves())){const target=MOUNT+'/'+p;fs.mkdirTree(target.slice(0,target.lastIndexOf('/')));fs.writeFile(target,new Uint8Array(await b.arrayBuffer()));}
     }
+    diagnostics.stage('게임 시작 중 · OPFS 마운트/그래픽/오디오 초기화…');
     await this.instance.start();
+    diagnostics.started();
     this.scheduleFlush();
+    }catch(e){diagnostics.fail(e);throw e;}
   }
   input(button:string,down:boolean){if(!this.instance)return;(down?this.instance.pressDown:this.instance.pressUp).call(this.instance,button);}
   async unlockAudio(){if(typeof window!=='undefined')await wakeAudio();}
