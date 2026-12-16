@@ -254,7 +254,11 @@ if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
   old = '@btl_menu_fight.src_rect = Rect.new(66, 9, 64, 16)'
   raise 'Text bounds fight sprite layout changed' unless battle[3].scan(old).size == 1
   # 16px만 잘라내던 작은 진행 표시는 행 전체를 세로 축소하여 보존한다.
-  battle[3].sub!(old, "@btl_menu_fight.src_rect = Rect.new(64, 0, 64, 32)\n    @btl_menu_fight.zoom_y = 0.5")
+  # 세로만 줄이면 글자가 찌그러진다. 가로세로를 같은 0.5배로 줄이고 64px 배경 가운데(+16)에 둔다.
+  battle[3].sub!(old, "@btl_menu_fight.src_rect = Rect.new(64, 0, 64, 32)\n    @btl_menu_fight.zoom_x = 0.5\n    @btl_menu_fight.zoom_y = 0.5")
+  oldx = '@btl_menu_fight.x = Mainxstr+34'
+  raise 'Text bounds fight sprite x changed' unless battle[3].scan(oldx).size == 1
+  battle[3].sub!(oldx, '@btl_menu_fight.x = Mainxstr+34+16')
   # 같은 메뉴 행을 필드는 -5, 전투는 -3에 붙였다. 필드도 안전한 공통 기준을 쓴다.
   field=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Field_Main') }
   old='@mainwin.contents.blt(16 ,-5,picture,rect)'
