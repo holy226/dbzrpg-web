@@ -153,7 +153,6 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     c.font=kanjiFace?'48px WebKanjiSerif':'48px serif';c.textAlign='center';c.textBaseline='alphabetic';
     const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,k=Math.min(51/tw,50/th);
     c.translate(64,31.5);c.scale(k,k);c.fillStyle='#1a0e08';
-    c.lineWidth=1.8/k;c.lineJoin='round';c.strokeStyle='#1a0e08';c.strokeText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
     c.fillText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
   }
   image.close();fonts?.delete(face);if(kanjiFace)fonts?.delete(kanjiFace);return result.convertToBlob({type:'image/png'});
