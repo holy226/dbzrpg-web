@@ -135,22 +135,20 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
   // 기존 크기에서 렌더한 RGBA를 그대로 복사한 뒤 별도 영역에 배지를 추가한다.
   const result=new OffscreenCanvas(canvas.width,sheetHeight+STATUS_BADGE.sheetH),pixels=c.getImageData(0,0,canvas.width,sheetHeight);
   c=result.getContext('2d')!;c.putImageData(pixels,0,0);
-  // Cards.cs Schools의 도형과 색만 옮긴다. 기존 카드 영역에는 그리지 않는다.
+  // 상태 화면 유파 배지. 기존 카드 영역에는 그리지 않는다.
   for(let classId=1;classId<=25;classId++){
     const slot=statusBadgeSlot(classId);if(slot===null)continue;const label=CARD_KANJI[slot];
     c.save();c.translate(slot*STATUS_BADGE.sheetW,sheetHeight);
-    const gold='#ffd274',cream='#ffefbe',night='#071529',blue='#55e7f5';
-    const angle=52*Math.PI/180,dx=Math.cos(angle),dy=Math.sin(angle),extent=(128*dx+64*dy)/2;
-    const plate=c.createLinearGradient(64-dx*extent,32-dy*extent,64+dx*extent,32+dy*extent);
-    plate.addColorStop(0,'#194264');plate.addColorStop(1,night);
-    const points=[[12,3],[116,3],[122,9],[122,55],[116,61],[12,61],[6,55],[6,9]];
-    c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
-    c.fillStyle=plate;c.fill();c.strokeStyle=gold;c.lineWidth=2.5;c.stroke();
-    c.strokeStyle=blue;c.lineWidth=2;c.beginPath();c.moveTo(14,32);c.lineTo(30,32);c.moveTo(98,32);c.lineTo(114,32);c.stroke();
+    // 사용자 참고 그림 스타일: 둥근 주황빛 분홍 판 + 가운데 크림 칸 + 검은 명조 한자.
+    const round=(x:number,y:number,w:number,h:number,r:number)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();};
+    const plate=c.createLinearGradient(0,3,0,60);plate.addColorStop(0,'#ffc2a8');plate.addColorStop(.5,'#f59478');plate.addColorStop(1,'#e2664c');
+    round(4,3,120,57,14);c.fillStyle=plate;c.fill();c.lineWidth=3;c.strokeStyle='#4a1e12';c.stroke();
+    c.strokeStyle='rgba(255,236,220,.85)';c.lineWidth=2;c.beginPath();c.moveTo(14,11);c.lineTo(28,11);c.moveTo(100,11);c.lineTo(114,11);c.stroke();
+    const paper=c.createLinearGradient(0,6,0,57);paper.addColorStop(0,'#fff1d8');paper.addColorStop(1,'#f8d9ae');
+    round(34,6,60,51,4);c.fillStyle=paper;c.fill();c.lineWidth=2.5;c.strokeStyle='#4a1e12';c.stroke();
     c.font=kanjiFace?'48px WebKanjiSerif':'48px serif';c.textAlign='center';c.textBaseline='alphabetic';
-    const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,k=Math.min(45/tw,44/th);
-    c.translate(64,32);c.scale(k,k);
-    const ink=c.createLinearGradient(0,-th/2,0,th/2);ink.addColorStop(0,cream);ink.addColorStop(1,gold);c.fillStyle=ink;
+    const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,k=Math.min(44/tw,42/th);
+    c.translate(64,31.5);c.scale(k,k);c.fillStyle='#1a0e08';
     c.fillText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
   }
   image.close();fonts?.delete(face);if(kanjiFace)fonts?.delete(kanjiFace);return result.convertToBlob({type:'image/png'});
