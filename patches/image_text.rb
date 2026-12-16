@@ -59,6 +59,40 @@ module WebImageText
     puts "[web-patch] Image text mapping ready: #{MAPS.map { |name, cells| name + '=' + cells.size.to_s }.join(',')}"
   end
 
+  # 한글 패치는 「을(를)」 같은 두 칸 조사를 안 쓰는 한글 두 글자로 적는다.
+  # 앞말의 받침을 보고 조사 하나를 골라 띄어쓰기 없이 붙인다.
+  PARTICLES = {'읈릀'=>['을','를'], '읁늕'=>['은','는'], '잋갗'=>['이','가']}
+  # 0~9를 한국어로 읽었을 때 받침이 있는지 (영 일 이 삼 사 오 육 칠 팔 구)
+  DIGIT_FINAL = [true,true,false,true,false,false,true,true,true,false]
+  NORMALIZE = {'０'=>'0','１'=>'1','２'=>'2','３'=>'3','４'=>'4','５'=>'5','６'=>'6','７'=>'7','８'=>'8','９'=>'9'}
+
+  def self.final_consonant?(word)
+    word = word.to_s.gsub(/[０-９]/) { |c| NORMALIZE[c] }.sub(/[\s　！!？?。、．.,）)」』]+\z/, '')
+    last = word[-1]
+    return nil unless last
+    code = last.ord
+    return (code - 0xAC00) % 28 != 0 if code.between?(0xAC00, 0xD7A3)
+    if last =~ /\d/
+      digits = word[/\d+\z/]
+      # 끝자리가 0이면 십·백·천·만으로 읽으므로 받침이 있다. 0 하나는 영.
+      return true if digits.end_with?('0')
+      return DIGIT_FINAL[last.to_i]
+    end
+    nil
+  end
+
+  def self.resolve_particles(text)
+    return text unless text.is_a?(String)
+    text = text.dup.force_encoding('UTF-8') if text.encoding == Encoding::ASCII_8BIT
+    return text unless text.valid_encoding? && PARTICLES.keys.any? { |key| text.include?(key) }
+    text.gsub(/[ 　]*(#{PARTICLES.keys.join('|')})/) do
+      pair = PARTICLES[$1]
+      before = $`
+      final = final_consonant?(before)
+      final.nil? ? pair[1] : (final ? pair[0] : pair[1])
+    end
+  end
+
   def self.redraw(original, name)
     cells = MAPS[name]
     cells = {} if name == 'メニュー文字関係'
@@ -152,5 +186,8 @@ if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
   cache = $RGSS_SCRIPTS.find { |entry| entry[3].is_a?(String) && entry[3].match?(/^module Cache\s*$/) }
   raise 'Image text game scripts missing' unless share && cache
   WebImageText.install(share[3])
+  particle_hook = /^  def output_mozi mozi\r?\n    mozi = convert_special_characters mozi\r?\n/
+  raise 'Particle hook source changed' unless share[3].scan(particle_hook).size == 1
+  share[3] = share[3].sub(particle_hook) { |found| found + "    mozi = WebImageText.resolve_particles(mozi)\n" }
   cache[3] += "\nclass << Cache\n  prepend WebImageText::PictureCache\nend\n"
 end
