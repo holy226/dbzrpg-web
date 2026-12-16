@@ -1,14 +1,10 @@
 export const CARD_PATH='Graphics/Pictures/カード関係.png';
 export const CARD_HIGH='Hires/'+CARD_PATH;
-// 원판 Z 도트(시트 232,40, 2×2 단위 8×8칸)를 16칸 좌표의 검정 사각형으로 옮긴다.
-// 원판 사선 가운데의 보라 칸은 사용자 요청으로 검정으로 채운다(사선 외곽은 원판 그대로).
-const Z_GRID=['.#######','########','##..###.','#.####..','..####.#','.###..##','########','#######.'];
-export function zLogoPolygons():{color:string;points:[number,number][]}[]{
-  const out:{color:string;points:[number,number][]}[]=[];
-  Z_GRID.forEach((row,y)=>{for(const m of row.matchAll(/#+/g)){const x0=m.index!*2,x1=x0+m[0].length*2;
-    out.push({color:'#000000',points:[[x0,y*2],[x1,y*2],[x1,y*2+2],[x0,y*2+2]]});}});
-  return out;
-}
+// 원판 Z 도트(시트 232,40, 2×2 단위 8×8칸)의 계단 외곽을 사선으로 이은 매끈한 윤곽선(16칸 좌표).
+// 원판 칸 64개의 중심이 모두 원판대로 안/밖에 들어가고, 원판처럼 180도 대칭이다. 보라 칸은 검정이다.
+const Z_OUTLINE:[number,number][]=[[3,0],[16,0],[16,4],[14,4],[12,6.5],[11.5,9],[7.5,12],[12,12],[12,11],[14,8],[16,8],[16,13],[13,16],
+  [0,16],[0,12],[2,12],[4,9.5],[4.5,7],[8.5,4],[4,4],[4,5],[2,8],[0,8],[0,3]];
+export function zLogoPolygons():{color:string;points:[number,number][]}[]{return [{color:'#000000',points:Z_OUTLINE.map(([x,y])=>[x,y])}];}
 // 시트 64행 32×32 칸의 유파 한자. 6번은 주황 아이콘이라 글자가 아니다.
 export const CARD_KANJI=[...'火亀神界魔惑悟超造北術怒無闘龍気助防仙力封命攻食'];
 export function cardKanjiAt(index:number):string|null{return index===6?null:CARD_KANJI[index<6?index:index-1]??null;}
@@ -96,9 +92,9 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     if(outline){const t=c.getTransform();c.lineWidth=3.6/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle='#172033';c.strokeText(label,tx,ty);}
     c.fillStyle=gradient(-th/2,th,a,b);c.fillText(label,tx,ty);c.restore();
   };
-  // 원판 칸 하나가 정수 픽셀이 되는 크기(볼 안 24=칸당 3px, 옆 12)로 한 경로에 담아 이음매 없이 채운다.
+  // 매끈한 윤곽선을 안티에일리어싱으로 채운다(볼 안 26, 옆 13).
   const logo=(x:number,y:number,size:number)=>{
-    const k=size/16,x0=Math.round(x-size/2),y0=Math.round(y-size/2);
+    const k=size/16,x0=x-size/2,y0=y-size/2;
     c.beginPath();
     for(const {points}of zLogoPolygons())points.forEach(([px,py],n)=>n?c.lineTo(x0+px*k,y0+py*k):c.moveTo(x0+px*k,y0+py*k));
     c.fillStyle='#000000';c.fill();
@@ -115,17 +111,17 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     c.strokeStyle=attack?'#b74516':'#794119';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,rad-2,0,Math.PI*2);c.stroke();
     if(attack){
       c.strokeStyle='#fff5cd';c.lineWidth=1.8;c.beginPath();c.arc(cx,cy,rad-4,Math.PI*1.12,Math.PI*1.48);c.stroke();
-      if(i===7)logo(cx,cy,24);
+      if(i===7)logo(cx,cy,26);
       else for(const [dx,dy]of stars[i]){
         const radius=(i===0?14:i<3?8:i===3?7.5:6)*.74;
         c.beginPath();for(let p=0;p<10;p++){const angle=(p*36-90)*Math.PI/180,rr=radius*(p%2?.48:1),x=cx+dx*.74+Math.cos(angle)*rr,y=cy+dy*.74+Math.sin(angle)*rr;p?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.fillStyle='#a91913';c.fill();
       }
     }else{
       c.strokeStyle='#fff5cd';c.lineWidth=1.8;c.beginPath();c.arc(cx,cy,rad-4,Math.PI*1.12,Math.PI*1.48);c.stroke();
-      if(i===7)logo(cx,cy,24);
+      if(i===7)logo(cx,cy,26);
       else text('一二三四五六七'[i],cx,cy,26,25,'#000000','#000000');
     }
-    if(i===7)logo(attack?55:9,34,12);
+    if(i===7)logo(attack?55:9,34,13);
     else text(r.value,attack?55:9,34,13,21,'#fff5cd','#e0ae25',true);
     c.restore();
   }
