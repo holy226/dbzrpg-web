@@ -1,10 +1,24 @@
 export const CARD_PATH='Graphics/Pictures/カード関係.png';
 export const CARD_HIGH='Hires/'+CARD_PATH;
-export function originalZGlyph(p:Uint32Array,w:number):Uint32Array{
-  // 아래 숫자 행의 Z는 위 볼 안 Z와 같은 도트이며 원형 테두리가 없다.
-  const glyph=new Uint32Array(256);
-  for(let y=0;y<16;y++)for(let x=0;x<16;x++)glyph[y*16+x]=p[(40+y)*w+232+x];
-  return glyph;
+// 원판 Z 도트(시트 232,40, 2×2 단위 8×8칸)를 16칸 좌표의 검정 사각형으로 옮긴다.
+// 원판 사선 가운데의 보라 칸은 사용자 요청으로 검정으로 채운다(사선 외곽은 원판 그대로).
+const Z_GRID=['.#######','########','##..###.','#.####..','..####.#','.###..##','########','#######.'];
+export function zLogoPolygons():{color:string;points:[number,number][]}[]{
+  const out:{color:string;points:[number,number][]}[]=[];
+  Z_GRID.forEach((row,y)=>{for(const m of row.matchAll(/#+/g)){const x0=m.index!*2,x1=x0+m[0].length*2;
+    out.push({color:'#000000',points:[[x0,y*2],[x1,y*2],[x1,y*2+2],[x0,y*2+2]]});}});
+  return out;
+}
+// 시트 64행 32×32 칸의 유파 한자. 6번은 주황 아이콘이라 글자가 아니다.
+export const CARD_KANJI=[...'火亀神界魔惑悟超造北術怒無闘龍気助防仙力封命攻食'];
+export function cardKanjiAt(index:number):string|null{return index===6?null:CARD_KANJI[index<6?index:index-1]??null;}
+// 검은 잉크를 칸의 가장 흔한 불투명 밝은 바탕색으로, 바탕이 투명하면 투명으로 지운다(제자리 수정).
+export function eraseKanjiInk(p:Uint32Array):Uint32Array{
+  const counts=new Map<number,number>(),rgb=(v:number)=>(v&255)+(v>>8&255)+(v>>16&255);
+  for(const v of p)if(v>>>24===255&&rgb(v)>450)counts.set(v,(counts.get(v)??0)+1);
+  const paper=[...counts].sort((x,y)=>y[1]-x[1])[0]?.[0]??0;
+  for(let n=0;n<p.length;n++)if(p[n]>>>24===255&&rgb(p[n])<300)p[n]=paper;
+  return p;
 }
 export const CARD_FRAMES=[[0,96],[448,96],[512,96],[640,96],[768,96],[512,272],[640,272],[768,272]];
 export function restoreCardFrames(p:Uint32Array,w:number):Uint32Array{
@@ -42,7 +56,7 @@ export function scale2x(p:Uint32Array,w:number,h:number):Uint32Array{
 }
 const stars=[[[0,0]],[[0,-9],[0,9]],[[0,-10],[-10,7],[10,7]],[[-9,-9],[9,-9],[-9,9],[9,9]],[[0,-13],[-13,0],[0,0],[13,0],[0,13]],[[0,-14],[-13,-4],[13,-4],[0,0],[-8,11],[8,11]],[[0,-14],[-12,-7],[12,-7],[0,0],[-12,7],[12,7],[0,14]]];
 // 원작 시트는 사용자의 번들에서만 읽는다. 생성 PNG도 사용자 번들에만 저장한다.
-export async function renderCardSheet(source:Blob,font:Blob):Promise<Blob>{
+export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise<Blob>{
   const face=new FontFace('WebCard',await font.arrayBuffer());await face.load();
   const fonts=(globalThis as unknown as {fonts?:FontFaceSet;document?:Document}).fonts??globalThis.document?.fonts;
   fonts?.add(face);
@@ -50,25 +64,26 @@ export async function renderCardSheet(source:Blob,font:Blob):Promise<Blob>{
   c.imageSmoothingEnabled=false;c.drawImage(image,0,0,canvas.width,canvas.height);
   const base=new OffscreenCanvas(image.width,image.height),b=base.getContext('2d')!;
   b.drawImage(image,0,0);const raw=b.getImageData(0,0,image.width,image.height);
-  const zPixels=scale2x(originalZGlyph(new Uint32Array(raw.data.buffer),image.width),16,16);
-  const zImages=new Map<number,OffscreenCanvas>();
-  for(const size of [28,13]){
-    // 브라우저별 소수 배율 샘플 경계 차이를 피하고 원판 팔레트만 쓰는 정수 최근접 축소다.
-    const pixels=new Uint32Array(size*size);
-    for(let y=0;y<size;y++)for(let x=0;x<size;x++)pixels[y*size+x]=zPixels[Math.floor((2*y+1)*32/(2*size))*32+Math.floor((2*x+1)*32/(2*size))];
-    const bitmap=new OffscreenCanvas(size,size);
-    bitmap.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),size,size),0,0);
-    zImages.set(size,bitmap);
-  }
   const restored=restoreCardFrames(new Uint32Array(raw.data.buffer),image.width);
   b.putImageData(new ImageData(new Uint8ClampedArray(restored.buffer as ArrayBuffer),image.width,image.height),0,0);
   c.clearRect(0,0,canvas.width,canvas.height);c.drawImage(base,0,0,canvas.width,canvas.height);
-  // 유파의 원본 팔레트와 두께를 유지하는 정수 Scale2x. 얼굴·프레임은 최근접 그대로다.
+  // 유파 한자: 명조 글꼴이 있으면 원본 칸 바탕 위에 Noto Serif JP Bold로 다시 쓰고,
+  // 없으면 원본 도트의 정수 Scale2x로 둔다. 얼굴·프레임은 최근접 그대로다.
+  let kanjiFace:FontFace|null=null;
+  if(kanji){kanjiFace=new FontFace('WebKanjiSerif',await kanji.arrayBuffer());await kanjiFace.load();fonts?.add(kanjiFace);}
   const small=new OffscreenCanvas(32,32),s=small.getContext('2d')!;
   for(let i=0;i<25;i++){
-    if(i===6)continue;s.clearRect(0,0,32,32);s.drawImage(image,i*32,64,32,32,0,0,32,32);
+    const label=cardKanjiAt(i);if(!label)continue;
+    s.clearRect(0,0,32,32);s.drawImage(image,i*32,64,32,32,0,0,32,32);
     const pixels=s.getImageData(0,0,32,32),scaled=scale2x(new Uint32Array(pixels.data.buffer),32,32);
+    if(kanjiFace)eraseKanjiInk(scaled);
     c.putImageData(new ImageData(new Uint8ClampedArray(scaled.buffer as ArrayBuffer),64,64),i*64,128);
+    if(kanjiFace){
+      c.save();c.font='48px WebKanjiSerif';c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle='#000000';
+      const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+      const k=Math.min(50/tw,50/th);c.translate(i*64+32,160);c.scale(k,k);
+      c.fillText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
+    }
   }
   const disc=(x:number,y:number,r:number,fill:string|CanvasGradient)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill();};
   const gradient=(y:number,h:number,a:string,b:string)=>{const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
@@ -81,8 +96,13 @@ export async function renderCardSheet(source:Blob,font:Blob):Promise<Blob>{
     if(outline){const t=c.getTransform();c.lineWidth=3.6/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle='#172033';c.strokeText(label,tx,ty);}
     c.fillStyle=gradient(-th/2,th,a,b);c.fillText(label,tx,ty);c.restore();
   };
-  // 색 보간 없이 원판 검정·보라 팔레트와 Scale2x 외형을 유지한다.
-  const logo=(x:number,y:number,size:number)=>c.drawImage(zImages.get(size)!,Math.round(x-size/2),Math.round(y-size/2));
+  // 원판 칸 하나가 정수 픽셀이 되는 크기(볼 안 24=칸당 3px, 옆 12)로 한 경로에 담아 이음매 없이 채운다.
+  const logo=(x:number,y:number,size:number)=>{
+    const k=size/16,x0=Math.round(x-size/2),y0=Math.round(y-size/2);
+    c.beginPath();
+    for(const {points}of zLogoPolygons())points.forEach(([px,py],n)=>n?c.lineTo(x0+px*k,y0+py*k):c.moveTo(x0+px*k,y0+py*k));
+    c.fillStyle='#000000';c.fill();
+  };
   const visited=new Set<string>();
   for(let skin=1;skin<=8;skin++)for(const attack of [true,false])for(const [i,r]of cardRegions(skin,attack).entries()){
     const key=`${r.x},${r.y}`;if(visited.has(key))continue;visited.add(key);
@@ -95,19 +115,19 @@ export async function renderCardSheet(source:Blob,font:Blob):Promise<Blob>{
     c.strokeStyle=attack?'#b74516':'#794119';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,rad-2,0,Math.PI*2);c.stroke();
     if(attack){
       c.strokeStyle='#fff5cd';c.lineWidth=1.8;c.beginPath();c.arc(cx,cy,rad-4,Math.PI*1.12,Math.PI*1.48);c.stroke();
-      if(i===7)logo(cx,cy,28);
+      if(i===7)logo(cx,cy,24);
       else for(const [dx,dy]of stars[i]){
         const radius=(i===0?14:i<3?8:i===3?7.5:6)*.74;
         c.beginPath();for(let p=0;p<10;p++){const angle=(p*36-90)*Math.PI/180,rr=radius*(p%2?.48:1),x=cx+dx*.74+Math.cos(angle)*rr,y=cy+dy*.74+Math.sin(angle)*rr;p?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.fillStyle='#a91913';c.fill();
       }
     }else{
       c.strokeStyle='#fff5cd';c.lineWidth=1.8;c.beginPath();c.arc(cx,cy,rad-4,Math.PI*1.12,Math.PI*1.48);c.stroke();
-      if(i===7)logo(cx,cy,28);
+      if(i===7)logo(cx,cy,24);
       else text('一二三四五六七'[i],cx,cy,26,25,'#000000','#000000');
     }
-    if(i===7)logo(attack?55:9,34,13);
+    if(i===7)logo(attack?55:9,34,12);
     else text(r.value,attack?55:9,34,13,21,'#fff5cd','#e0ae25',true);
     c.restore();
   }
-  image.close();fonts?.delete(face);return canvas.convertToBlob({type:'image/png'});
+  image.close();fonts?.delete(face);if(kanjiFace)fonts?.delete(kanjiFace);return canvas.convertToBlob({type:'image/png'});
 }

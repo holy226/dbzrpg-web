@@ -14,6 +14,10 @@ https://github.com/notofonts/noto-cjk
 기본 글꼴: Noto Sans CJK KR 2.004. © 2014–2021 Adobe. 예약 이름: Source.
 수학 기호 ≒ 1자는 Noto Sans Math에서 추가했습니다. Copyright 2022
 Google LLC / The Noto Project Authors. 두 원본의 OFL 고지를 동봉했습니다.
+Noto Serif JP Bold: SIL OFL 1.1. OFL-NotoSerifJP.txt
+https://github.com/notofonts/noto-cjk (Serif/SubsetOTF/JP)
+카드 유파 한자 24자만 남긴 서브셋 수정본(NotoSerifJP-Bold-cards.otf)입니다.
+© 2017 Adobe. 예약 이름: Source.
 
 Galmuri11 v2.40.4: SIL OFL 1.1. OFL-Galmuri.txt
 https://github.com/quiple/galmuri

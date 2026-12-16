@@ -1,12 +1,10 @@
 import {expect,it} from 'vitest';
-import {cardRegions,scale2x,cardValue,restoreCardFrames,originalZGlyph} from './card-art';
-it('원판 Z는 볼 테두리를 제외한 검정·보라 도트만 추출하고 Scale2x로 보존한다',()=>{
-  const w=1600,p=new Uint32Array(w*64);
-  p[40*w+232]=0xff000000;p[40*w+233]=0xfff30083;
-  p[34*w+226]=0xff3078ff;
-  const glyph=originalZGlyph(p,w);
-  expect(glyph).toHaveLength(256);expect([...glyph.slice(0,3)]).toEqual([0xff000000,0xfff30083,0]);
-  expect(new Set(scale2x(glyph,16,16))).toEqual(new Set([0,0xff000000,0xfff30083]));
+import {cardRegions,scale2x,cardValue,restoreCardFrames,zLogoPolygons,CARD_KANJI,cardKanjiAt,eraseKanjiInk} from './card-art';
+it('원판 Z 도트 칸(보라 칸은 검정)을 그대로 따라 검정 사각형으로 그린다',()=>{
+  const z=zLogoPolygons(),grid=['.#######','########','##..###.','#.####..','..####.#','.###..##','########','#######.'];
+  expect(new Set(z.map(p=>p.color))).toEqual(new Set(['#000000']));
+  const filled=(x:number,y:number)=>z.some(({points})=>{const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);return x>Math.min(...xs)&&x<Math.max(...xs)&&y>Math.min(...ys)&&y<Math.max(...ys);});
+  for(let y=0;y<8;y++)for(let x=0;x<8;x++)expect(filled(x*2+1,y*2+1)?'#':'.').toBe(grid[y][x]);
 });
 it('프레임의 원본 볼과 외곽선을 지우고 반대쪽 배경·선을 복원한다',()=>{
   const w=1600,p=new Uint32Array(w*464).fill(0xfff04090);
@@ -39,4 +37,13 @@ it('Scale2x는 단색·투명 픽셀과 원본 크기를 보존한다',()=>{
   const out=scale2x(p,3,3);expect(out.length).toBe(36);
   expect([...out].filter(x=>x===0xff112233)).toHaveLength(4);
   expect(new Set(out)).toEqual(new Set(p));
+});
+it('카드 한자 칸 24개를 명조 글꼴로 그릴 글자로 매핑한다(6번 주황 아이콘 제외)',()=>{
+  expect(CARD_KANJI.join('')).toBe('火亀神界魔惑悟超造北術怒無闘龍気助防仙力封命攻食');
+  expect(cardKanjiAt(0)).toBe('火');expect(cardKanjiAt(6)).toBeNull();expect(cardKanjiAt(7)).toBe('悟');expect(cardKanjiAt(24)).toBe('食');
+});
+it('명조로 다시 쓸 칸의 검은 잉크는 지우고, 바탕이 투명하면 투명으로 남긴다',()=>{
+  const ink=0xff000000,paper=0xffa0d8ff;
+  expect([...eraseKanjiInk(new Uint32Array([0,ink,0,ink]))]).toEqual([0,0,0,0]);
+  expect([...eraseKanjiInk(new Uint32Array([paper,paper,ink]))]).toEqual([paper,paper,paper]);
 });

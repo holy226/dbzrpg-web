@@ -38,7 +38,7 @@ export async function migrateDisplayBundle(record:GameRecord,quality:TextQuality
 export async function writeDisplayBundle(reader:ZipReader,config:Record<string,unknown>,assets:FontAssets,write:(bytes:Uint8Array)=>Promise<void>,progress:(text:string)=>void){
   const writer=new StoredZipWriter(write);
   progress('카드 고해상도 시트 생성 중…');
-  const card=await cardArtFromBundle(reader,assets.font);
+  const card=await cardArtFromBundle(reader,assets.font,assets.kanji);
   const replaced=new Set([CARD_HIGH.toLowerCase(),'mkxp.json',FONT_PATH.toLowerCase(),FONT_LICENSE_PATH.toLowerCase(),...Object.keys(webPatches(false)).map(path=>path.toLowerCase()),'fonts/galmuri11.ttf','fonts/ofl-galmuri.txt']);
   let done=0;const total=reader.entries.reduce((n,e)=>n+e.size,0);
   for(const e of reader.entries){

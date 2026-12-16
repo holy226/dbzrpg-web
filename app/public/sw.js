@@ -1,6 +1,6 @@
 // coi-serviceworker(MIT)의 응답 헤더 방식을 앱 오프라인 캐시와 합쳤다.
 /* BUILD_CACHE */
-const FILES=typeof BUILD_FILES==='undefined'?['./','index.html','manifest.webmanifest','icon.svg','runner/mkxp-z_libretro.js','runner/mkxp-z_libretro.wasm','fonts/NotoSansKR-Regular.ttf','licenses/OFL-NotoSansKR.txt']:BUILD_FILES;
+const FILES=typeof BUILD_FILES==='undefined'?['./','index.html','manifest.webmanifest','icon.svg','runner/mkxp-z_libretro.js','runner/mkxp-z_libretro.wasm','fonts/NotoSansKR-Regular.ttf','licenses/OFL-NotoSansKR.txt','fonts/NotoSerifJP-Bold-cards.otf','licenses/OFL-NotoSerifJP.txt']:BUILD_FILES;
 const VERSION=typeof BUILD_VERSION==='undefined'?'dev':BUILD_VERSION;
 const BUILT_AT=typeof BUILD_TIMESTAMP==='undefined'?0:BUILD_TIMESTAMP;
 const CACHE='dbzrpg-shell-'+VERSION+'-'+BUILT_AT;

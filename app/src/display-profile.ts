@@ -53,9 +53,10 @@ export function displayConfig(original:Record<string,unknown>,quality:TextQualit
     preloadScript:[...preloads.filter(s=>!Object.hasOwn(webPatches(shadow),s)),...Object.keys(webPatches(shadow))],
     webDisplayProfile:DISPLAY_PROFILE,webTextQuality:quality,webTextShadow:shadow};
 }
-export interface FontAssets {font:Blob;license:Blob}
+// kanji: 카드 한자 24자만 남긴 Noto Serif JP Bold(생성 시트에만 쓰고 번들에는 넣지 않는다).
+export interface FontAssets {font:Blob;license:Blob;kanji?:Blob;kanjiLicense?:Blob}
 export async function fetchFontAssets(base:string):Promise<FontAssets>{
   const read=async(path:string)=>{const response=await fetch(base+path);if(!response.ok)throw Error('글꼴 파일 읽기 실패: '+path);return response.blob();};
-  const [font,license]=await Promise.all([read('fonts/NotoSansKR-Regular.ttf'),read('licenses/OFL-NotoSansKR.txt')]);
-  return {font,license};
+  const [font,license,kanji,kanjiLicense]=await Promise.all([read('fonts/NotoSansKR-Regular.ttf'),read('licenses/OFL-NotoSansKR.txt'),read('fonts/NotoSerifJP-Bold-cards.otf'),read('licenses/OFL-NotoSerifJP.txt')]);
+  return {font,license,kanji,kanjiLicense};
 }
