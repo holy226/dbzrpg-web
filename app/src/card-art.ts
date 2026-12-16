@@ -139,16 +139,14 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
   for(let classId=1;classId<=25;classId++){
     const slot=statusBadgeSlot(classId);if(slot===null)continue;const label=CARD_KANJI[slot];
     c.save();c.translate(slot*STATUS_BADGE.sheetW,sheetHeight);
-    // 사용자 참고 그림: 위아래로 꽉 찬 가운데 크림 칸 + 그보다 낮은 양옆 손잡이(크림 속, 주황빛 분홍 테두리 띠).
+    // 사용자 참고 그림: 가로로 긴 상자 위에 위아래로 더 큰 한자 상자를 겹친 모양.
     const round=(x:number,y:number,w:number,h:number,r:number)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();};
-    // 손잡이: 굵은 갈색 테두리 없이 주황빛 분홍 띠가 곧 테두리, 속은 크림. 아래쪽만 옅은 그림자.
-    for(const x of [4,86]){
-      round(x,11,38,44,8);c.fillStyle='rgba(58,30,24,.45)';c.fill();
-      const ring=c.createLinearGradient(0,10,0,53);ring.addColorStop(0,'#ff9e80');ring.addColorStop(1,'#f27a5c');
-      round(x,10,38,42,8);c.fillStyle=ring;c.fill();
-      round(x+4,14,30,34,4);c.fillStyle='#fde6c8';c.fill();
-    }
-    // 가운데 칸: 넓고(전체의 약 46%) 가는 테두리.
+    // 아래 상자: 가로로 긴 상자 하나(주황빛 분홍 띠 테두리, 속은 크림). 그 위에 한자 상자를 겹친다.
+    round(4,11,120,44,8);c.fillStyle='rgba(58,30,24,.45)';c.fill();
+    const ring=c.createLinearGradient(0,10,0,53);ring.addColorStop(0,'#ff9e80');ring.addColorStop(1,'#f27a5c');
+    round(4,10,120,42,8);c.fillStyle=ring;c.fill();
+    round(8,14,112,34,4);c.fillStyle='#fde6c8';c.fill();
+    // 위 상자: 가운데 한자 상자(전체의 약 46%, 가는 테두리)를 긴 상자 위에 겹친다.
     round(36,3,56,57,2.5);c.fillStyle='#3a2620';c.fill();
     round(37.5,4.5,53,54,1.5);c.fillStyle='#fde3bd';c.fill();
     c.font=kanjiFace?'48px WebKanjiSerif':'48px serif';c.textAlign='center';c.textBaseline='alphabetic';
