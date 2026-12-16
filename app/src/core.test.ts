@@ -33,7 +33,7 @@ describe('파일 묶음', () => {
     await buildBundle(original,patch,'',async part=>{parts.push(part.slice());},()=>{}, {font:new Blob(['synthetic font']),license:new Blob(['synthetic license'])});
     const reader=await ZipReader.open(new Blob(parts)),names=reader.entries.map(entry=>entry.name);
     const generated=JSON.parse(strFromU8(await reader.read(reader.entries.find(entry=>entry.name==='mkxp.json')!)));
-    expect(generated.preloadScript).toEqual(['Web/encoding.rb','Web/legacy_numeric.rb','Web/text_shadow.rb','Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb']);
+    expect(generated.preloadScript).toEqual(['Web/encoding.rb','Web/legacy_numeric.rb','Web/text_shadow.rb','Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/status_badge.rb']);
     for(const path of generated.preloadScript)expect(names).toContain(path);
     for(const [path,source]of Object.entries(webPatches(false)))expect(strFromU8(await reader.read(reader.entries.find(e=>e.name===path)!))).toBe(source);
     const generatedScripts=marshalLoad(await reader.read(reader.entries.find(entry=>entry.name==='Data/ScriptsWeb.rvdata')!))as (number|Uint8Array)[][];

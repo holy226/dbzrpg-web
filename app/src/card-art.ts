@@ -7,6 +7,12 @@ export function zLogoPolygons():{color:string;points:[number,number][]}[]{return
 // 시트 64행 32×32 칸의 유파 한자. 6번은 주황 아이콘이라 글자가 아니다.
 export const CARD_KANJI=[...'火亀神界魔惑悟超造北術怒無闘龍気助防仙力封命攻食'];
 export function cardKanjiAt(index:number):string|null{return index===6?null:CARD_KANJI[index<6?index:index-1]??null;}
+// 상태 화면의 기존 괄호 영역 안에 128×68 배지를 비율에 맞춰 배치한다.
+export const STATUS_BADGE={x:2,y:64,w:60,h:32,sheetW:128,sheetH:68} as const;
+export function statusBadgeSlot(classId:number):number|null{
+  if(!Number.isInteger(classId)||classId<1||classId>25||classId===7)return null;
+  return classId<=6?classId-1:classId-2;
+}
 // 검은 잉크를 칸의 가장 흔한 불투명 밝은 바탕색으로, 바탕이 투명하면 투명으로 지운다(제자리 수정).
 export function eraseKanjiInk(p:Uint32Array):Uint32Array{
   const counts=new Map<number,number>(),rgb=(v:number)=>(v&255)+(v>>8&255)+(v>>16&255);
@@ -55,13 +61,14 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
   const face=new FontFace('WebCard',await font.arrayBuffer());await face.load();
   const fonts=(globalThis as unknown as {fonts?:FontFaceSet;document?:Document}).fonts??globalThis.document?.fonts;
   fonts?.add(face);
-  const image=await createImageBitmap(source),canvas=new OffscreenCanvas(image.width*2,image.height*2),c=canvas.getContext('2d')!;
-  c.imageSmoothingEnabled=false;c.drawImage(image,0,0,canvas.width,canvas.height);
+  const image=await createImageBitmap(source),sheetHeight=image.height*2,canvas=new OffscreenCanvas(image.width*2,sheetHeight);
+  let c=canvas.getContext('2d')!;
+  c.imageSmoothingEnabled=false;c.drawImage(image,0,0,canvas.width,sheetHeight);
   const base=new OffscreenCanvas(image.width,image.height),b=base.getContext('2d')!;
   b.drawImage(image,0,0);const raw=b.getImageData(0,0,image.width,image.height);
   const restored=restoreCardFrames(new Uint32Array(raw.data.buffer),image.width);
   b.putImageData(new ImageData(new Uint8ClampedArray(restored.buffer as ArrayBuffer),image.width,image.height),0,0);
-  c.clearRect(0,0,canvas.width,canvas.height);c.drawImage(base,0,0,canvas.width,canvas.height);
+  c.clearRect(0,0,canvas.width,canvas.height);c.drawImage(base,0,0,canvas.width,sheetHeight);
   // 유파 한자: 명조 글꼴이 있으면 원본 칸 바탕 위에 Noto Serif JP Bold로 다시 쓰고,
   // 없으면 원본 도트의 정수 Scale2x로 둔다. 얼굴·프레임은 최근접 그대로다.
   let kanjiFace:FontFace|null=null;
@@ -124,5 +131,27 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     else text(r.value,attack?55:9,34,13,21,'#fff5cd','#e0ae25',true);
     c.restore();
   }
-  image.close();fonts?.delete(face);if(kanjiFace)fonts?.delete(kanjiFace);return canvas.convertToBlob({type:'image/png'});
+  // 캔버스 높이만 바꿔도 브라우저의 작은 그라데이션 래스터가 달라진다.
+  // 기존 크기에서 렌더한 RGBA를 그대로 복사한 뒤 별도 영역에 배지를 추가한다.
+  const result=new OffscreenCanvas(canvas.width,sheetHeight+STATUS_BADGE.sheetH),pixels=c.getImageData(0,0,canvas.width,sheetHeight);
+  c=result.getContext('2d')!;c.putImageData(pixels,0,0);
+  // Cards.cs Schools의 도형과 색만 옮긴다. 기존 카드 영역에는 그리지 않는다.
+  for(let classId=1;classId<=25;classId++){
+    const slot=statusBadgeSlot(classId);if(slot===null)continue;const label=CARD_KANJI[slot];
+    c.save();c.translate(slot*STATUS_BADGE.sheetW,sheetHeight);
+    const gold='#ffd274',cream='#ffefbe',night='#071529',blue='#55e7f5';
+    const angle=52*Math.PI/180,dx=Math.cos(angle),dy=Math.sin(angle),extent=(128*dx+64*dy)/2;
+    const plate=c.createLinearGradient(64-dx*extent,32-dy*extent,64+dx*extent,32+dy*extent);
+    plate.addColorStop(0,'#194264');plate.addColorStop(1,night);
+    const points=[[12,3],[116,3],[122,9],[122,55],[116,61],[12,61],[6,55],[6,9]];
+    c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();
+    c.fillStyle=plate;c.fill();c.strokeStyle=gold;c.lineWidth=2.5;c.stroke();
+    c.strokeStyle=blue;c.lineWidth=2;c.beginPath();c.moveTo(14,32);c.lineTo(30,32);c.moveTo(98,32);c.lineTo(114,32);c.stroke();
+    c.font=kanjiFace?'48px WebKanjiSerif':'48px serif';c.textAlign='center';c.textBaseline='alphabetic';
+    const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,k=Math.min(45/tw,44/th);
+    c.translate(64,32);c.scale(k,k);
+    const ink=c.createLinearGradient(0,-th/2,0,th/2);ink.addColorStop(0,cream);ink.addColorStop(1,gold);c.fillStyle=ink;
+    c.fillText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
+  }
+  image.close();fonts?.delete(face);if(kanjiFace)fonts?.delete(kanjiFace);return result.convertToBlob({type:'image/png'});
 }

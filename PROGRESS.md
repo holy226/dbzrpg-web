@@ -367,3 +367,12 @@
 - 최종 전체 경계 1,507항목: 이전 80 실패 → 이후 0. 원래 비잘림 961셀은 이전 렌더와 픽셀 변경 0. 실제 Cache→조합→확장 복사 1,039셀은 독립적인 원래 22px 렌더와 RGBA 불일치 0. 실제 글꼴 5,264호출에서 원래 크기 위반 0. 실제 창 187건 단언 중 잘림 0(진단 버퍼 상세 직렬화는 185행). 괄호 2열·재착색 8글자 검사와 세이브 해시 보존도 통과했다.
 - 증거: local/feedback/qa8/after-audit.json, preservation.json, live-verification.json, live-result.json, live-console.txt. 철회한 축소 방식의 보존 검사 실패 960셀은 pre-overflow/preservation.json에 남겼다. 최종 compare-status/shop/battle/field.png 및 text-size-check.png를 재생성했다.
 - npm test 25파일 182시험, typecheck, build 모두 종료 코드 0. REPORT-qa8.md를 최종 방식과 범위·진단 버퍼 한계에 맞춰 다시 썼다. DISPLAY_PROFILE 유지, 번들 이전 필요. 커밋·push·배포 없이 QA8에서 멈춘다.
+
+## 2026-12-16 — QA9 글자 복사 경계·상태 유파 배지
+
+- 실제 native draw_text/blt/stretch_blt 계보와 Sprite/Window의 src_rect·viewport·화면 경계를 계측했다. 부분 셀/viewport/반복 복사 회귀는 수정 전 4개 실패→수정 후 통과, 이웃 셀 배제와 두 칸 헤더 픽셀 보존을 더해 최종 코어 시험 6개 통과. 셀 선택은 16px 원본 셀과 24px 확장 셀 기준으로 구분했다.
+- 필드의 맵·세이브·작전·옵션과 전투 도망의 잉크가 87px를 요구하지만 contents는 86px인 원인을 확인했다. Hires 잉크 경계 판독 및 해당 창 높이 118→119로 수정했다. glyph 22px/menu 36px와 행 간격은 유지한다. 축소 복사 필살기 대조군은 하단 231 Hires 픽셀 손실을 검출한다.
+- 상태의 괄호+한자만 HD 배지로 교체했다. Noto Serif JP Bold로 24종 생성, 실제 상태 절대 위치와 25회 복사 사각형 단언 통과. 최초 캔버스 확대안의 기존 카드 432픽셀 변경을 발견해 기존 크기 렌더→RGBA 복사 방식으로 수정했다. 기존 시트 3200×928 전체 변경 0, 상태 배지 밖 변경 0. 실제 카드 목록도 점멸 커서 736픽셀 이외 변경 0.
+- 최종 `final-v3`: 실제 코어 29개 캡처, 고유 계측 5,634행 모두 수집(대조군 983행/화면 4,651행). 검사한 최종 표시 잘림 0, 확장 표면으로 보존되는 legacy 준비 표면 손실 16건과 의도적 검출 대조군 4건은 별도 기록했다. 글꼴 2,920호출 크기 위반 0, Ruby/페이지 오류 0, 세이브·설정 해시 보존. 공유 Chrome 무음 인자 확인 및 시험 context 종료 확인.
+- 증거: `local/feedback/qa9/verification.json`, `final-v3-copies.csv`, `final-v3-losses.json`, `final-v3-result.json`, `pixel-preservation.json`, `compare-status-badge.png`, `badges-24.png`와 화면별 PNG. 그림 속 글자 전체, 모든 캐릭터/대사/전투 연출/합성 결과/엔딩 전체를 플레이한 검사는 아니며 미검사 경로는 REPORT-qa9.md에 명시했다.
+- npm test 26파일 188시험, typecheck, build 종료 코드 0. 독립 읽기 검토 지적을 반영했다. 새 제품 패치 2개를 preload에 등록했고 card_art REVISION=8, DISPLAY_PROFILE 유지. **번들 이전 필요**. 게임 자료는 local에만 보관하며 커밋·push·배포 없이 QA9에서 멈춘다.
