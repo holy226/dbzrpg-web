@@ -1,5 +1,11 @@
 export const CARD_PATH='Graphics/Pictures/カード関係.png';
 export const CARD_HIGH='Hires/'+CARD_PATH;
+export function originalZGlyph(p:Uint32Array,w:number):Uint32Array{
+  // 아래 숫자 행의 Z는 위 볼 안 Z와 같은 도트이며 원형 테두리가 없다.
+  const glyph=new Uint32Array(256);
+  for(let y=0;y<16;y++)for(let x=0;x<16;x++)glyph[y*16+x]=p[(40+y)*w+232+x];
+  return glyph;
+}
 export const CARD_FRAMES=[[0,96],[448,96],[512,96],[640,96],[768,96],[512,272],[640,272],[768,272]];
 export function restoreCardFrames(p:Uint32Array,w:number):Uint32Array{
   const out=p.slice();
@@ -44,6 +50,16 @@ export async function renderCardSheet(source:Blob,font:Blob):Promise<Blob>{
   c.imageSmoothingEnabled=false;c.drawImage(image,0,0,canvas.width,canvas.height);
   const base=new OffscreenCanvas(image.width,image.height),b=base.getContext('2d')!;
   b.drawImage(image,0,0);const raw=b.getImageData(0,0,image.width,image.height);
+  const zPixels=scale2x(originalZGlyph(new Uint32Array(raw.data.buffer),image.width),16,16);
+  const zImages=new Map<number,OffscreenCanvas>();
+  for(const size of [28,13]){
+    // 브라우저별 소수 배율 샘플 경계 차이를 피하고 원판 팔레트만 쓰는 정수 최근접 축소다.
+    const pixels=new Uint32Array(size*size);
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++)pixels[y*size+x]=zPixels[Math.floor((2*y+1)*32/(2*size))*32+Math.floor((2*x+1)*32/(2*size))];
+    const bitmap=new OffscreenCanvas(size,size);
+    bitmap.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels.buffer),size,size),0,0);
+    zImages.set(size,bitmap);
+  }
   const restored=restoreCardFrames(new Uint32Array(raw.data.buffer),image.width);
   b.putImageData(new ImageData(new Uint8ClampedArray(restored.buffer as ArrayBuffer),image.width,image.height),0,0);
   c.clearRect(0,0,canvas.width,canvas.height);c.drawImage(base,0,0,canvas.width,canvas.height);
@@ -65,6 +81,8 @@ export async function renderCardSheet(source:Blob,font:Blob):Promise<Blob>{
     if(outline){const t=c.getTransform();c.lineWidth=3.6/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle='#172033';c.strokeText(label,tx,ty);}
     c.fillStyle=gradient(-th/2,th,a,b);c.fillText(label,tx,ty);c.restore();
   };
+  // 색 보간 없이 원판 검정·보라 팔레트와 Scale2x 외형을 유지한다.
+  const logo=(x:number,y:number,size:number)=>c.drawImage(zImages.get(size)!,Math.round(x-size/2),Math.round(y-size/2));
   const visited=new Set<string>();
   for(let skin=1;skin<=8;skin++)for(const attack of [true,false])for(const [i,r]of cardRegions(skin,attack).entries()){
     const key=`${r.x},${r.y}`;if(visited.has(key))continue;visited.add(key);
@@ -72,18 +90,24 @@ export async function renderCardSheet(source:Blob,font:Blob):Promise<Blob>{
     c.beginPath();c.rect(0,0,64,64);c.clip();c.clearRect(0,0,64,64);
     // 작은 원과 숫자를 한 칸 안에 두어 옆 카드·가운데 유파를 침범하지 않는다.
     const cx=attack?23:41,cy=31,rad=21;
-    disc(cx,cy+1,rad+2,'#10243b');disc(cx,cy,rad+1,attack?'#e0ae25':'#62c9ff');
-    disc(cx,cy,rad,gradient(cy-rad,rad*2,attack?'#fff17e':'#184a85',attack?'#ff791e':'#081b3c'));
-    c.strokeStyle=attack?'#b74516':'#3776ad';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,rad-2,0,Math.PI*2);c.stroke();
+    disc(cx,cy+1,rad+2,'#10243b');disc(cx,cy,rad+1,attack?'#e0ae25':'#805126');
+    disc(cx,cy,rad,gradient(cy-rad,rad*2,'#fff17e','#ff791e'));
+    c.strokeStyle=attack?'#b74516':'#794119';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,rad-2,0,Math.PI*2);c.stroke();
     if(attack){
       c.strokeStyle='#fff5cd';c.lineWidth=1.8;c.beginPath();c.arc(cx,cy,rad-4,Math.PI*1.12,Math.PI*1.48);c.stroke();
-      if(i===7)text('Z',cx,cy,24,24,'#a91913','#a91913');
+      if(i===7)logo(cx,cy,28);
       else for(const [dx,dy]of stars[i]){
         const radius=(i===0?14:i<3?8:i===3?7.5:6)*.74;
         c.beginPath();for(let p=0;p<10;p++){const angle=(p*36-90)*Math.PI/180,rr=radius*(p%2?.48:1),x=cx+dx*.74+Math.cos(angle)*rr,y=cy+dy*.74+Math.sin(angle)*rr;p?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.fillStyle='#a91913';c.fill();
       }
-    }else text('一二三四五六七Z'[i],cx,cy,26,25,'#ffffff','#b8faff');
-    text(r.value,attack?55:9,34,13,21,attack?'#fff5cd':'#ffffff',attack?'#e0ae25':'#62c9ff',true);c.restore();
+    }else{
+      c.strokeStyle='#fff5cd';c.lineWidth=1.8;c.beginPath();c.arc(cx,cy,rad-4,Math.PI*1.12,Math.PI*1.48);c.stroke();
+      if(i===7)logo(cx,cy,28);
+      else text('一二三四五六七'[i],cx,cy,26,25,'#000000','#000000');
+    }
+    if(i===7)logo(attack?55:9,34,13);
+    else text(r.value,attack?55:9,34,13,21,'#fff5cd','#e0ae25',true);
+    c.restore();
   }
   image.close();fonts?.delete(face);return canvas.convertToBlob({type:'image/png'});
 }

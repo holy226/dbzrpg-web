@@ -80,7 +80,7 @@ def main():
       if q in points:points.remove(q);pending.append(q)
    sizes.append(size)
   star_counts.append(sum(n>=3 for n in sizes))
- assert star_counts==[1,2,3,4,5,6,7,1],star_counts
+ assert star_counts==[1,2,3,4,5,6,7,0],star_counts
  for kind in ('battle','cards','status'):
   shots=[Image.open(OUT/(m+'-'+kind+'.png')).convert('RGB') for m in ('original','before','after')]
   if kind=='status':

@@ -1,5 +1,13 @@
 import {expect,it} from 'vitest';
-import {cardRegions,scale2x,cardValue,restoreCardFrames} from './card-art';
+import {cardRegions,scale2x,cardValue,restoreCardFrames,originalZGlyph} from './card-art';
+it('원판 Z는 볼 테두리를 제외한 검정·보라 도트만 추출하고 Scale2x로 보존한다',()=>{
+  const w=1600,p=new Uint32Array(w*64);
+  p[40*w+232]=0xff000000;p[40*w+233]=0xfff30083;
+  p[34*w+226]=0xff3078ff;
+  const glyph=originalZGlyph(p,w);
+  expect(glyph).toHaveLength(256);expect([...glyph.slice(0,3)]).toEqual([0xff000000,0xfff30083,0]);
+  expect(new Set(scale2x(glyph,16,16))).toEqual(new Set([0,0xff000000,0xfff30083]));
+});
 it('프레임의 원본 볼과 외곽선을 지우고 반대쪽 배경·선을 복원한다',()=>{
   const w=1600,p=new Uint32Array(w*464).fill(0xfff04090);
   const at=(x:number,y:number)=>y*w+x;
