@@ -99,14 +99,18 @@ module WebTextBounds
       pieces << [left,up,right-left,down-up,sy+top,sy+bottom]
     end
     return false unless pieces.inject(0) { |sum,p| sum+p[2]*p[3] }==rect.width*rect.height
+    # 행마다 따로 옮기면 줄 간격이 달라진다. 모든 행을 같은 양만큼 옮겨 간격을 보존한다.
+    lows=[];highs=[]
     pieces.each do |left,up,w,h,ink_top,ink_bottom|
-      dx=x+left-rect.x;dy=y+up-rect.y
-      first=dy+[ink_top-up,0].max
-      last=dy+[ink_bottom-up,h-1].min
-      # 행 간격은 보존하고 실제 창의 위/아래 경계를 넘는 마지막 잉크만 안쪽으로 옮긴다.
-      dy-=last-target.height+1 if last>=target.height
-      dy-=first if first<0
-      yield dx,dy,source,Rect.new(left,up,w,h),opacity
+      dy=y+up-rect.y
+      highs << dy+[ink_top-up,0].max
+      lows << dy+[ink_bottom-up,h-1].min
+    end
+    shift=0
+    shift=-(lows.max-target.height+1) if lows.max>=target.height
+    shift=-highs.min if highs.min+shift<0
+    pieces.each do |left,up,w,h,ink_top,ink_bottom|
+      yield x+left-rect.x,y+up-rect.y+shift,source,Rect.new(left,up,w,h),opacity
     end
     true
   end
