@@ -2,6 +2,8 @@
 # 글꼴 크기와 원래 셀 기준 좌표는 유지한다. 투명 여백을 가진 별도 문자표에
 # 셀 밖 잉크까지 보관하고 복사할 때 여백을 함께 합성한다.
 module WebTextBounds
+  FIGHT_LABEL_SIZE = 22
+  FIGHT_LABEL_Y = -2
   PAD = 4
   def self.with_scope(value)
     previous = @scope
@@ -253,12 +255,20 @@ if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
   raise 'Text bounds battle script missing' unless battle
   old = '@btl_menu_fight.src_rect = Rect.new(66, 9, 64, 16)'
   raise 'Text bounds fight sprite layout changed' unless battle[3].scan(old).size == 1
-  # 16px만 잘라내던 작은 진행 표시는 행 전체를 세로 축소하여 보존한다.
-  # 세로만 줄이면 글자가 찌그러진다. 가로세로를 같은 0.5배로 줄이고 64px 배경 가운데(+16)에 둔다.
-  battle[3].sub!(old, "@btl_menu_fight.src_rect = Rect.new(64, 0, 64, 32)\n    @btl_menu_fight.zoom_x = 0.5\n    @btl_menu_fight.zoom_y = 0.5")
-  oldx = '@btl_menu_fight.x = Mainxstr+34'
-  raise 'Text bounds fight sprite x changed' unless battle[3].scan(oldx).size == 1
-  battle[3].sub!(oldx, '@btl_menu_fight.x = Mainxstr+34+16')
+  # 작은 '싸우다' 표시는 메뉴용 큰 글자를 자르거나 줄이지 않고, 배경 띠(64x18) 가운데에 대사와 같은 22 크기 글자로 따로 그린다.
+  label = "@btl_menu_fight.bitmap = Bitmap.new(64, 22)\n" \
+          "    @btl_menu_fight.bitmap.font = Font.new('Noto Sans KR', WebTextBounds::FIGHT_LABEL_SIZE)\n" \
+          "    @btl_menu_fight.bitmap.font.shadow = false\n" \
+          "    @btl_menu_fight.bitmap.font.color = Color.new(0,0,0,255)\n" \
+          "    @btl_menu_fight.bitmap.draw_text(0, WebTextBounds::FIGHT_LABEL_Y, 64, 26, '싸우다', 1)"
+  battle[3].sub!(old, label)
+  oldy = '@btl_menu_fight.y = Mainystr+22'
+  raise 'Text bounds fight sprite y changed' unless battle[3].scan(oldy).size == 1
+  battle[3].sub!(oldy, '@btl_menu_fight.y = Mainystr+18')
+  # 같은 z에서는 y가 작은 쪽이 먼저 그려져 배경 띠(y+20)에 가려진다. 글자를 한 층 위에 둔다.
+  oldz = '@btl_menu_fight.z = 253'
+  raise 'Text bounds fight sprite z changed' unless battle[3].scan(oldz).size == 1
+  battle[3].sub!(oldz, '@btl_menu_fight.z = 254')
   # 같은 메뉴 행을 필드는 -5, 전투는 -3에 붙였다. 필드도 안전한 공통 기준을 쓴다.
   field=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Field_Main') }
   old='@mainwin.contents.blt(16 ,-5,picture,rect)'
