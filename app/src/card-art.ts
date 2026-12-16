@@ -139,16 +139,22 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
   for(let classId=1;classId<=25;classId++){
     const slot=statusBadgeSlot(classId);if(slot===null)continue;const label=CARD_KANJI[slot];
     c.save();c.translate(slot*STATUS_BADGE.sheetW,sheetHeight);
-    // 사용자 참고 그림 스타일: 둥근 주황빛 분홍 판 + 가운데 크림 칸 + 검은 명조 한자.
+    // 사용자 참고 그림: 위아래로 꽉 찬 가운데 크림 칸 + 그보다 낮은 양옆 손잡이(크림 속, 주황빛 분홍 테두리 띠).
     const round=(x:number,y:number,w:number,h:number,r:number)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();};
-    const plate=c.createLinearGradient(0,3,0,60);plate.addColorStop(0,'#ffc2a8');plate.addColorStop(.5,'#f59478');plate.addColorStop(1,'#e2664c');
-    round(4,3,120,57,14);c.fillStyle=plate;c.fill();c.lineWidth=3;c.strokeStyle='#4a1e12';c.stroke();
-    c.strokeStyle='rgba(255,236,220,.85)';c.lineWidth=2;c.beginPath();c.moveTo(14,11);c.lineTo(28,11);c.moveTo(100,11);c.lineTo(114,11);c.stroke();
-    const paper=c.createLinearGradient(0,6,0,57);paper.addColorStop(0,'#fff1d8');paper.addColorStop(1,'#f8d9ae');
-    round(34,6,60,51,4);c.fillStyle=paper;c.fill();c.lineWidth=2.5;c.strokeStyle='#4a1e12';c.stroke();
+    // 손잡이: 굵은 갈색 테두리 없이 주황빛 분홍 띠가 곧 테두리, 속은 크림. 아래쪽만 옅은 그림자.
+    for(const x of [4,86]){
+      round(x,11,38,44,8);c.fillStyle='rgba(58,30,24,.45)';c.fill();
+      const ring=c.createLinearGradient(0,10,0,53);ring.addColorStop(0,'#ff9e80');ring.addColorStop(1,'#f27a5c');
+      round(x,10,38,42,8);c.fillStyle=ring;c.fill();
+      round(x+4,14,30,34,4);c.fillStyle='#fde6c8';c.fill();
+    }
+    // 가운데 칸: 넓고(전체의 약 46%) 가는 테두리.
+    round(36,3,56,57,2.5);c.fillStyle='#3a2620';c.fill();
+    round(37.5,4.5,53,54,1.5);c.fillStyle='#fde3bd';c.fill();
     c.font=kanjiFace?'48px WebKanjiSerif':'48px serif';c.textAlign='center';c.textBaseline='alphabetic';
-    const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,k=Math.min(44/tw,42/th);
+    const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,k=Math.min(48/tw,50/th);
     c.translate(64,31.5);c.scale(k,k);c.fillStyle='#1a0e08';
+    c.lineWidth=1.8/k;c.lineJoin='round';c.strokeStyle='#1a0e08';c.strokeText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
     c.fillText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
   }
   image.close();fonts?.delete(face);if(kanjiFace)fonts?.delete(kanjiFace);return result.convertToBlob({type:'image/png'});
