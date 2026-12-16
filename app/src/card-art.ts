@@ -142,15 +142,16 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     // 사용자 참고 그림: 가로로 긴 상자 위에 위아래로 더 큰 한자 상자를 겹친 모양.
     const round=(x:number,y:number,w:number,h:number,r:number)=>{c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();};
     // 아래 상자: 가로로 긴 상자 하나(주황빛 분홍 띠 테두리, 속은 크림). 그 위에 한자 상자를 겹친다.
-    round(4,11,120,44,8);c.fillStyle='rgba(58,30,24,.45)';c.fill();
-    const ring=c.createLinearGradient(0,10,0,53);ring.addColorStop(0,'#ff9e80');ring.addColorStop(1,'#f27a5c');
-    round(4,10,120,42,8);c.fillStyle=ring;c.fill();
-    round(8,14,112,34,4);c.fillStyle='#fde6c8';c.fill();
+    round(3,9,122,46,10);c.fillStyle='#3a2620';c.fill();
+    const ring=c.createLinearGradient(0,10,0,53);ring.addColorStop(0,'#ffa286');ring.addColorStop(1,'#f0745a');
+    round(4.5,10.5,119,43,9);c.fillStyle=ring;c.fill();
+    round(9,15,110,34,5);c.fillStyle='#ffc6aa';c.fill();
+    round(11,17,106,30,4);c.fillStyle='#fde6c8';c.fill();
     // 위 상자: 가운데 한자 상자(전체의 약 46%, 가는 테두리)를 긴 상자 위에 겹친다.
-    round(36,3,56,57,2.5);c.fillStyle='#3a2620';c.fill();
-    round(37.5,4.5,53,54,1.5);c.fillStyle='#fde3bd';c.fill();
+    round(34,3,60,57,2.5);c.fillStyle='#3a2620';c.fill();
+    round(35.5,4.5,57,54,1.5);c.fillStyle='#fde3bd';c.fill();
     c.font=kanjiFace?'48px WebKanjiSerif':'48px serif';c.textAlign='center';c.textBaseline='alphabetic';
-    const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,k=Math.min(48/tw,50/th);
+    const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent,k=Math.min(51/tw,50/th);
     c.translate(64,31.5);c.scale(k,k);c.fillStyle='#1a0e08';
     c.lineWidth=1.8/k;c.lineJoin='round';c.strokeStyle='#1a0e08';c.strokeText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
     c.fillText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
