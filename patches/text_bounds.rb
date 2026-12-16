@@ -99,6 +99,12 @@ module WebTextBounds
       pieces << [left,up,right-left,down-up,sy+top,sy+bottom]
     end
     return false unless pieces.inject(0) { |sum,p| sum+p[2]*p[3] }==rect.width*rect.height
+    # 게임이 칸보다 짧게 잘라 가도(예: 필살기 24px 칸을 20px만 복사) 그 칸 글자의 잉크 전체를 포함한다.
+    pieces.map! do |left,up,w,h,ink_top,ink_bottom|
+      next [left,up,w,h,ink_top,ink_bottom] if ink_bottom<ink_top
+      top=[up,ink_top].min;bottom=[up+h-1,ink_bottom].max
+      [left,top,w,bottom-top+1,ink_top,ink_bottom]
+    end
     # 행마다 따로 옮기면 줄 간격이 달라진다. 모든 행을 같은 양만큼 옮겨 간격을 보존한다.
     lows=[];highs=[]
     pieces.each do |left,up,w,h,ink_top,ink_bottom|
