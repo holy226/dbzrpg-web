@@ -8,6 +8,7 @@ import messageSpacingSource from '../../patches/message_spacing.rb?raw';
 import kanjiTextSource from '../../patches/kanji_text.rb?raw';
 import textRefinementsSource from '../../patches/text_refinements.rb?raw';
 import cardArtSource from '../../patches/card_art.rb?raw';
+import textBoundsSource from '../../patches/text_bounds.rb?raw';
 export type TextQuality='high'|'basic';
 export const TEXT_QUALITY_KEY='text-quality';
 export const TEXT_SHADOW_KEY='text-shadow';
@@ -30,7 +31,8 @@ export function webPatches(shadow:boolean):Record<string,string>{
     'Web/message_spacing.rb':messageSpacingSource.replace(/\r\n/g,'\n'),
     'Web/kanji_text.rb':kanjiTextSource.replace(/\r\n/g,'\n'),
     'Web/text_refinements.rb':textRefinementsSource.replace(/\r\n/g,'\n'),
-    'Web/card_art.rb':cardArtSource.replace(/\r\n/g,'\n')};
+    'Web/card_art.rb':cardArtSource.replace(/\r\n/g,'\n'),
+    'Web/text_bounds.rb':textBoundsSource.replace(/\r\n/g,'\n')};
 }
 export function renderSize(quality:TextQuality){return quality==='high'?{width:1280,height:960}:{width:640,height:480};}
 export async function readBundleTextQuality(blob:Blob):Promise<TextQuality>{

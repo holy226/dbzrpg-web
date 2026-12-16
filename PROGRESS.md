@@ -351,3 +351,19 @@
 - 신규 검사 수정 전 실패를 확인한 뒤 통과. 볼 안 Z 각 616픽셀 원판 처리 결과와 일치, 라벨 각 133픽셀은 검정·보라만 사용한다. 아래 8값 주황색·一~七 검정 잉크, 생성/실제 화면 링 주황 잔여 0, 64조합·대상 밖 픽셀·얼굴·세이브 해시 보존 검사 통과. `local/feedback/qa7/z-verification.json`, `revision-verification.json`, `verification.json`.
 - 최신 40.048초 실제 코어 시험에서 예외·페이지 오류·OOB 0, WASM 표시 614MB. 앱 24파일 177시험·typecheck·build 통과. `compare-*.png`, `compare-z-orange.png`, 원판 Z가 위·아래에 있는 카드를 나란히 자른 `zoom-one.png`, REPORT-qa7.md 갱신. 직전 증거는 `pre-z-orange/`에 보존했다.
 - `REVISION = 3`으로 번들 그림 재생성이 필요하며 DISPLAY_PROFILE은 유지했다. 자기 8828 시험 서버·context만 종료하고 공유 Chrome은 유지한다. 이번 변경은 커밋·push·배포하지 않고 인계한다.
+
+## 2026-12-16 — QA8 완료 및 인계
+
+- 전투 「도망」의 메뉴 시트/96×86 contents/y=-3 복사 경로를 실제 코어 로그와 확대 PNG로 확인했다. 새 text_bounds.rb에서 16px 문자표·재착색 크기, 32px 메뉴 행, 작은 싸우다 표시의 전체 행 축소를 보정했다. 실제 창 계측에서 추가로 발견한 필드 위 경계, 상태 라벨 복사 범위, 다열 명령 배치, 합성 문자열의 오른쪽 넘침도 원인 단위로 보정했다. 카드 아트 파일은 수정하지 않았다.
+- 8개 이미지 시트 1,039셀·메뉴 28영역 등을 포함한 1,507항목의 실제 코어 래스터 검사에서 보정 전 80항목 실패 → 보정 후 0항목 통과. 원문 창 리터럴 191개·Vocab 15종과 첫 글자 표본을 포함했다. 실제 창 검사도 이전 8건 실패 → 최종 162건/0건이며 상세 로그 표는 진단 버퍼 누락으로 161행임을 보고서에 명시했다. 실제 Cache 괄호 2칸, 재착색 8글자의 독립 18px 알파 비교 불일치 0, 세이브 해시 보존 확인.
+- 증거: local/feedback/qa8/surface-table.csv, live-verification.json, comparison.json, compare-battle.png, compare-atlas.png 및 필드/상태/카드/상점/세이브/메시지 비교 PNG. 초기 인코딩 실패·메뉴 전체 이동 실패·실제 창 추가 실패는 최종 결과와 구분했다.
+- 앱 25파일 182시험·typecheck·build 통과. 실제 필수 8장면 완료, 페이지 오류·Ruby 예외·OOB 없음. 검사 범위는 정의된 문자표와 현재 장면 상태이며 모든 게임 분기 플레이를 뜻하지 않는다. 별도 코드 검토 지적을 반영하고 한국어 REPORT-qa8.md 작성.
+- DISPLAY_PROFILE 유지, **번들 이전 필요**. 게임 자산 추적 0/ignore 확인. 커밋·push·배포 없이 인계하고 QA8에서 멈춘다.
+
+## 2026-12-16 — QA8 최종 검토: 글꼴 축소 철회
+
+- 위 QA8 기록의 22→18·36→32 축소 방식은 최종 지시에 따라 철회했다. 문자표는 원래 22px·원래 위치, 메뉴 32px 행은 원래 36px를 유지한다. 셀 사방 4px 투명 여백의 별도 아틀라스와 확장 blt로 셀 밖 잉크를 보존한다. 조합 문자열·change_tone도 같은 경로를 사용한다. 메뉴 마지막 행은 실제 잉크를 측정해 contents 경계 안으로 y만 최소 이동한다.
+- 작은 싸우다 전체 행 표시, 상태 라벨 120px/y=92, 필드 메뉴 -3, 상점 가로 배치, 합성 문자열 오른쪽 맞춤은 유지했다. card-art.ts·card_art.rb는 수정하지 않았다.
+- 최종 전체 경계 1,507항목: 이전 80 실패 → 이후 0. 원래 비잘림 961셀은 이전 렌더와 픽셀 변경 0. 실제 Cache→조합→확장 복사 1,039셀은 독립적인 원래 22px 렌더와 RGBA 불일치 0. 실제 글꼴 5,264호출에서 원래 크기 위반 0. 실제 창 187건 단언 중 잘림 0(진단 버퍼 상세 직렬화는 185행). 괄호 2열·재착색 8글자 검사와 세이브 해시 보존도 통과했다.
+- 증거: local/feedback/qa8/after-audit.json, preservation.json, live-verification.json, live-result.json, live-console.txt. 철회한 축소 방식의 보존 검사 실패 960셀은 pre-overflow/preservation.json에 남겼다. 최종 compare-status/shop/battle/field.png 및 text-size-check.png를 재생성했다.
+- npm test 25파일 182시험, typecheck, build 모두 종료 코드 0. REPORT-qa8.md를 최종 방식과 범위·진단 버퍼 한계에 맞춰 다시 썼다. DISPLAY_PROFILE 유지, 번들 이전 필요. 커밋·push·배포 없이 QA8에서 멈춘다.

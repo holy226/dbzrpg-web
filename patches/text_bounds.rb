@@ -1,0 +1,266 @@
+# encoding: UTF-8
+# 글꼴 크기와 원래 셀 기준 좌표는 유지한다. 투명 여백을 가진 별도 문자표에
+# 셀 밖 잉크까지 보관하고 복사할 때 여백을 함께 합성한다.
+module WebTextBounds
+  PAD = 4
+  def self.with_scope(value)
+    previous = @scope
+    @scope = value
+    yield
+  ensure
+    @scope = previous
+  end
+  def self.with_menu(&block)
+    with_scope(:menu, &block)
+  end
+  def self.with_glyph(&block)
+    with_scope(:glyph, &block)
+  end
+  def self.scope
+    @scope
+  end
+
+  def self.expanded(bitmap)
+    return bitmap.instance_variable_get(:@web_text_expanded) if bitmap.instance_variable_get(:@web_text_expanded)
+    padded=Bitmap.new(bitmap.width+PAD*2,bitmap.height+PAD*2)
+    padded.blt(PAD,PAD,bitmap,Rect.new(0,0,bitmap.width,bitmap.height))
+    padded.instance_variable_set(:@web_text_surface,true)
+    bitmap.instance_variable_set(:@web_text_expanded,padded)
+    padded
+  end
+
+  def self.make_atlas(original,bitmap,name)
+    cells=WebImageText::MAPS[name]
+    return unless cells
+    columns=(original.width+15)/16
+    atlas=Bitmap.new(columns*24,((original.height+15)/16)*24)
+    atlas.instance_variable_set(:@web_text_surface,true)
+    atlas.font=Font.new('Noto Sans KR',22)
+    atlas.font.bold=false;atlas.font.italic=false;atlas.font.shadow=false
+    atlas.font.outline=false if atlas.font.respond_to?(:outline=)
+    regions={}
+    cells.each do |position,label|
+      x,y=position.map { |v| v*16 }
+      next if x+16>original.width || y+16>original.height
+      colors={}
+      16.times do |dy|
+        16.times do |dx|
+          pixel=original.get_pixel(x+dx,y+dy)
+          next if pixel.alpha<128
+          color=[pixel.red.to_i,pixel.green.to_i,pixel.blue.to_i,pixel.alpha.to_i]
+          colors[color]=(colors[color] || 0)+1
+        end
+      end
+      next if colors.empty?
+      palette=colors.sort_by { |color,count| -count }.map { |pair| pair[0] }
+      fill=palette[0];background=nil
+      if name=='数字英語' && position[0]<10 && position[1].between?(2,7)
+        row=position[1]
+        fill=row<=3 ? [255,255,255,255] : row<=5 ? [112,224,144,255] : [144,64,240,255]
+        background=[144,64,240,255] if row==3
+      end
+      ax,ay=position.map { |v| v*24 }
+      atlas.fill_rect(ax+PAD,ay+PAD,16,16,Color.new(*background)) if background
+      if palette.size>1 && !background
+        atlas.font.color=Color.new(*palette.find { |color| color!=fill })
+        [[-1,0],[1,0],[0,-1],[0,1]].each do |dx,dy|
+          atlas.draw_text(ax+PAD+dx,ay+PAD-4+dy,16,24,label,1)
+        end
+      end
+      atlas.font.color=Color.new(*fill)
+      atlas.draw_text(ax+PAD,ay+PAD-4,16,24,label,1)
+      regions[[x,y]]=Rect.new(ax,ay,24,24)
+    end
+    bitmap.instance_variable_set(:@web_glyph_atlas,atlas)
+    bitmap.instance_variable_set(:@web_glyph_regions,regions)
+  end
+
+  def self.menu_regions(bitmap)
+    WebImageText::MENU_REGIONS.map do |x,y,w,h,label|
+      top=h;bottom=-1
+      h.times do |dy|
+        w.times do |dx|
+          next unless bitmap.get_pixel(x+dx,y+dy).alpha>0
+          top=[top,dy].min;bottom=[bottom,dy].max
+        end
+      end
+      [x,y,w,h,top,bottom]
+    end
+  end
+
+  def self.blit_menu(target,x,y,source,rect,opacity)
+    regions=source.instance_variable_get(:@web_menu_regions)
+    return false unless regions
+    pieces=[]
+    regions.each do |sx,sy,w,h,top,bottom|
+      left=[rect.x,sx].max;right=[rect.x+rect.width,sx+w].min
+      up=[rect.y,sy].max;down=[rect.y+rect.height,sy+h].min
+      next unless right>left && down>up
+      pieces << [left,up,right-left,down-up,sy+top,sy+bottom]
+    end
+    return false unless pieces.inject(0) { |sum,p| sum+p[2]*p[3] }==rect.width*rect.height
+    pieces.each do |left,up,w,h,ink_top,ink_bottom|
+      dx=x+left-rect.x;dy=y+up-rect.y
+      first=dy+[ink_top-up,0].max
+      last=dy+[ink_bottom-up,h-1].min
+      # 행 간격은 보존하고 실제 창의 위/아래 경계를 넘는 마지막 잉크만 안쪽으로 옮긴다.
+      dy-=last-target.height+1 if last>=target.height
+      dy-=first if first<0
+      yield dx,dy,source,Rect.new(left,up,w,h),opacity
+    end
+    true
+  end
+
+  module ImageRedraw
+    def redraw(original, name)
+      result=WebTextBounds.with_scope(name == 'メニュー文字関係' ? :menu : :glyph) { super }
+      if result!=original
+        if name=='メニュー文字関係'
+          result.instance_variable_set(:@web_menu_regions,WebTextBounds.menu_regions(result))
+        else
+          WebTextBounds.with_glyph { WebTextBounds.make_atlas(original,result,name) }
+        end
+      end
+      result
+    end
+  end
+
+  # 문자 조합의 라벨/숫자 판정이 끝난 뒤 원래 blt의 픽셀 복사만 확장한다.
+  module ExpandedBlit
+    def blt(x,y,source,rect,opacity=255)
+      atlas=source.instance_variable_get(:@web_glyph_atlas)
+      regions=source.instance_variable_get(:@web_glyph_regions)
+      region=regions[[rect.x,rect.y]] if regions && rect.width==16 && rect.height==16
+      if region
+        overlay=WebTextBounds.expanded(self) if equal?($tec_mozi)
+        overlay ||= instance_variable_get(:@web_text_expanded)
+        overlay.blt(x,y,atlas,region,opacity) if overlay
+        return super(x-PAD,y-PAD,atlas,region,opacity)
+      end
+      padded=source.instance_variable_get(:@web_text_expanded)
+      if padded
+        extended=Rect.new(rect.x,rect.y,rect.width+PAD*2,rect.height+PAD*2)
+        overlay=instance_variable_get(:@web_text_expanded)
+        overlay.blt(x,y,padded,extended,opacity) if overlay
+        return super(x-PAD,y-PAD,padded,extended,opacity)
+      end
+      handled=WebTextBounds.blit_menu(self,x,y,source,rect,opacity) do |dx,dy,image,area,alpha|
+        super(dx,dy,image,area,alpha)
+      end
+      return self if handled
+      overlay=instance_variable_get(:@web_text_expanded)
+      overlay.blt(x+PAD,y+PAD,source,rect,opacity) if overlay
+      super
+    end
+  end
+
+  module Drawing
+    def blt(x,y,source,rect,opacity=255)
+      # 합성 문자열의 오른쪽 끝을 contents 안에 맞춘다. 카드 수량과 상점의
+      # 무한 수량처럼 원래 계산 좌표가 내용 폭보다 조금 큰 경우를 함께 처리한다.
+      if source.equal?($tec_mozi) && x>=0 && rect.width<=width && x+rect.width>width
+        x=width-rect.width
+      end
+      super(x,y,source,rect,opacity)
+    end
+    def draw_text(*args)
+      overlay=instance_variable_get(:@web_text_expanded)
+      overlay=WebTextBounds.expanded(self) if !overlay && equal?($tec_mozi) && @web_recoloring
+      if overlay
+        shifted=args.dup
+        if shifted[0].is_a?(Rect)
+          r=shifted[0];shifted[0]=Rect.new(r.x+PAD,r.y+PAD,r.width,r.height)
+        else
+          shifted[0]+=PAD;shifted[1]+=PAD
+        end
+        overlay.font=font.dup
+        overlay.draw_text(*shifted)
+      end
+      super(*args)
+    end
+
+    def clear
+      overlay=instance_variable_get(:@web_text_expanded)
+      overlay.dispose if overlay && !overlay.disposed?
+      @web_text_expanded=nil
+      super
+    end
+
+    def clear_rect(*args)
+      overlay=instance_variable_get(:@web_text_expanded)
+      if overlay
+        if args[0].is_a?(Rect)
+          r=args[0];overlay.clear_rect(r.x+PAD,r.y+PAD,r.width,r.height)
+        else
+          x,y,w,h=*args;overlay.clear_rect(x+PAD,y+PAD,w,h)
+        end
+      end
+      super
+    end
+
+    def fill_rect(*args)
+      overlay=instance_variable_get(:@web_text_expanded)
+      if overlay
+        if args[0].is_a?(Rect)
+          r=args[0];overlay.fill_rect(r.x+PAD,r.y+PAD,r.width,r.height,args[1])
+        else
+          x,y,w,h,color=*args;overlay.fill_rect(x+PAD,y+PAD,w,h,color)
+        end
+      end
+      super
+    end
+
+    def set_pixel(x,y,color)
+      overlay=instance_variable_get(:@web_text_expanded)
+      overlay.set_pixel(x+PAD,y+PAD,color) if overlay
+      super
+    end
+
+    def dispose
+      [@web_text_expanded,@web_glyph_atlas].each { |bitmap| bitmap.dispose if bitmap && !bitmap.disposed? }
+      @web_text_expanded=nil;@web_glyph_atlas=nil
+      super
+    end
+
+    def change_tone(*args)
+      # 재착색도 원래 22px 글자와 투명 여백을 사용한다.
+      if equal?($tec_mozi) && @web_text_tiles && !@web_text_unmapped
+        WebTextBounds.with_glyph { super }
+      else
+        super
+      end
+    end
+  end
+end
+class << WebImageText
+  prepend WebTextBounds::ImageRedraw
+end
+Bitmap.prepend(WebTextBounds::Drawing)
+WebKanjiText::Blit.prepend(WebTextBounds::ExpandedBlit)
+
+if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
+  battle = $RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Scene_Db_Battle <') }
+  raise 'Text bounds battle script missing' unless battle
+  old = '@btl_menu_fight.src_rect = Rect.new(66, 9, 64, 16)'
+  raise 'Text bounds fight sprite layout changed' unless battle[3].scan(old).size == 1
+  # 16px만 잘라내던 작은 진행 표시는 행 전체를 세로 축소하여 보존한다.
+  battle[3].sub!(old, "@btl_menu_fight.src_rect = Rect.new(64, 0, 64, 32)\n    @btl_menu_fight.zoom_y = 0.5")
+  # 같은 메뉴 행을 필드는 -5, 전투는 -3에 붙였다. 필드도 안전한 공통 기준을 쓴다.
+  field=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Field_Main') }
+  old='@mainwin.contents.blt(16 ,-5,picture,rect)'
+  raise 'Text bounds field layout changed' unless field && field[3].include?(old)
+  field[3].sub!(old,'@mainwin.contents.blt(16 ,-3,picture,rect)')
+  status=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Scene_Db_Status <') }
+  old='rect = Rect.new(0, 192, 112, 128)'
+  placement='@status_window.contents.blt(Status_lbx-16,Status_lby+96,picture,rect)'
+  raise 'Text bounds status layout changed' unless status && status[3].include?(old) && status[3].include?(placement)
+  # 다섯 개 24px 라벨만 복사한다. 다음 필살기 행의 윗부분은 복사 대상이 아니다.
+  status[3].sub!(old,'rect = Rect.new(0, 192, 112, 120)')
+  status[3].sub!(placement,'@status_window.contents.blt(Status_lbx-16,Status_lby+92,picture,rect)')
+  command=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Window_Command <') }
+  old='if $game_switches[73] == true #横に並べる'
+  raise 'Text bounds command layout changed' unless command && command[3].include?(old)
+  # 상점의 3열 창은 높이가 한 줄이므로 스위치와 무관하게 가로 배치해야 한다.
+  command[3].sub!(old,'if @column_max > 1 || $game_switches[73] == true # 가로 명령 배치')
+end
+puts '[web-patch] Text bounds ready: glyph=22 menu=36 overflow=4 fight=full-row/2'
