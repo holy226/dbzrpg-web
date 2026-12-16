@@ -11,6 +11,7 @@ import cardArtSource from '../../patches/card_art.rb?raw';
 import statusBadgeSource from '../../patches/status_badge.rb?raw';
 import textCopyBoundsSource from '../../patches/text_copy_bounds.rb?raw';
 import textBoundsSource from '../../patches/text_bounds.rb?raw';
+import battleNumberBackgroundSource from '../../patches/battle_number_background.rb?raw';
 export type TextQuality='high'|'basic';
 export const TEXT_QUALITY_KEY='text-quality';
 export const TEXT_SHADOW_KEY='text-shadow';
@@ -36,6 +37,7 @@ export function webPatches(shadow:boolean):Record<string,string>{
     'Web/card_art.rb':cardArtSource.replace(/\r\n/g,'\n'),
     'Web/text_bounds.rb':textBoundsSource.replace(/\r\n/g,'\n'),
     'Web/text_copy_bounds.rb':textCopyBoundsSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),
+    'Web/battle_number_background.rb':battleNumberBackgroundSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),
     'Web/status_badge.rb':statusBadgeSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n')};
 }
 export function renderSize(quality:TextQuality){return quality==='high'?{width:1280,height:960}:{width:640,height:480};}

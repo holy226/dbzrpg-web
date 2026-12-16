@@ -376,3 +376,11 @@
 - 최종 `final-v3`: 실제 코어 29개 캡처, 고유 계측 5,634행 모두 수집(대조군 983행/화면 4,651행). 검사한 최종 표시 잘림 0, 확장 표면으로 보존되는 legacy 준비 표면 손실 16건과 의도적 검출 대조군 4건은 별도 기록했다. 글꼴 2,920호출 크기 위반 0, Ruby/페이지 오류 0, 세이브·설정 해시 보존. 공유 Chrome 무음 인자 확인 및 시험 context 종료 확인.
 - 증거: `local/feedback/qa9/verification.json`, `final-v3-copies.csv`, `final-v3-losses.json`, `final-v3-result.json`, `pixel-preservation.json`, `compare-status-badge.png`, `badges-24.png`와 화면별 PNG. 그림 속 글자 전체, 모든 캐릭터/대사/전투 연출/합성 결과/엔딩 전체를 플레이한 검사는 아니며 미검사 경로는 REPORT-qa9.md에 명시했다.
 - npm test 26파일 188시험, typecheck, build 종료 코드 0. 독립 읽기 검토 지적을 반영했다. 새 제품 패치 2개를 preload에 등록했고 card_art REVISION=8, DISPLAY_PROFILE 유지. **번들 이전 필요**. 게임 자료는 local에만 보관하며 커밋·push·배포 없이 QA9에서 멈춘다.
+
+## 2026-12-17 — QA10 기술 연출 숫자 배경
+
+- 실제 오토 전투에서 아군·적 양쪽 숫자 상자를 재현했다. 숫자 재조판의 clear_rect가 상태칸 바탕 `(255,216,160,255)`를 알파 0으로 지우는 원인을 실제 코어 12건으로 확인했다.
+- 새 battle_number_background.rb에서 연출 output_status 동안 숫자 조판의 지우기만 기존 바탕색으로 처리한다. 글꼴 크기·위치는 유지하며 예외에도 범위를 복원한다. 공통 preload 등록, DISPLAY_PROFILE 유지, **번들 이전 필요**.
+- 최종 before-final/after-final 각각 7장 완료, 예외·페이지 오류 없음, 세이브·설정 해시 보존. 코어 회귀 시험 3개 통과, 대조군 숫자 배경 시험 실패를 확인했다. 상태·카드·상점·전투 상단 전체 픽셀 변경 0. 증거: local/feedback/qa10/comparison.json, 각 실행 result.json·console-live.txt·PNG와 확대 비교.
+- 앱 26파일 190시험, tsc, build 통과. 초기 시험 계측 alias 재귀 오류는 계측 prepend/super로 수정해 최종 실행에서 해소했다. QA7 probe 원복 및 qa7-prepare 재실행 완료. 한국어 REPORT-qa10.md 작성, push·배포 없이 QA10에서 멈춘다.
+- 커밋 준비의 git add가 외부 공통 Git 메타데이터 index.lock 쓰기 권한 거부로 실패했다. 커밋은 생성하지 못했으며 지휘자 커밋 필요. 상세 오류는 REPORT-qa10.md에 기록했다. 게임 자료 추적 0 및 local ignore 확인.
