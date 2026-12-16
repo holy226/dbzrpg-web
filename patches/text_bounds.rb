@@ -2,7 +2,7 @@
 # 글꼴 크기와 원래 셀 기준 좌표는 유지한다. 투명 여백을 가진 별도 문자표에
 # 셀 밖 잉크까지 보관하고 복사할 때 여백을 함께 합성한다.
 module WebTextBounds
-  FIGHT_LABEL_SIZE = 22
+  FIGHT_LABEL_SIZE = 28
   FIGHT_LABEL_Y = -2
   PAD = 4
   def self.with_scope(value)
@@ -255,17 +255,27 @@ if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
   raise 'Text bounds battle script missing' unless battle
   old = '@btl_menu_fight.src_rect = Rect.new(66, 9, 64, 16)'
   raise 'Text bounds fight sprite layout changed' unless battle[3].scan(old).size == 1
-  # 작은 '싸우다' 표시는 메뉴용 큰 글자를 자르거나 줄이지 않고, 배경 띠(64x18) 가운데에 대사와 같은 22 크기 글자로 따로 그린다.
-  label = "@btl_menu_fight.bitmap = Bitmap.new(64, 22)\n" \
+  # 작은 '싸우다' 표시는 메뉴용 큰 글자를 자르거나 줄이지 않고, 테두리 빈칸(배경 띠)을 96x26으로 넓히고 그 가운데에 28 크기 글자로 따로 그린다. 띠 중심(x+66, y+29)은 원래와 같다.
+  label = "@btl_menu_fight.bitmap = Bitmap.new(96, 30)\n" \
           "    @btl_menu_fight.bitmap.font = Font.new('Noto Sans KR', WebTextBounds::FIGHT_LABEL_SIZE)\n" \
           "    @btl_menu_fight.bitmap.font.shadow = false\n" \
           "    @btl_menu_fight.bitmap.font.color = Color.new(0,0,0,255)\n" \
-          "    @btl_menu_fight.bitmap.draw_text(0, WebTextBounds::FIGHT_LABEL_Y, 64, 26, '싸우다', 1)"
+          "    @btl_menu_fight.bitmap.draw_text(0, WebTextBounds::FIGHT_LABEL_Y, 96, 34, '싸우다', 1)"
   battle[3].sub!(old, label)
   oldy = '@btl_menu_fight.y = Mainystr+22'
   raise 'Text bounds fight sprite y changed' unless battle[3].scan(oldy).size == 1
-  battle[3].sub!(oldy, '@btl_menu_fight.y = Mainystr+18')
-  # 같은 z에서는 y가 작은 쪽이 먼저 그려져 배경 띠(y+20)에 가려진다. 글자를 한 층 위에 둔다.
+  battle[3].sub!(oldy, '@btl_menu_fight.y = Mainystr+14')
+  oldx = '@btl_menu_fight.x = Mainxstr+34'
+  raise 'Text bounds fight sprite x changed' unless battle[3].scan(oldx).size == 1
+  battle[3].sub!(oldx, '@btl_menu_fight.x = Mainxstr+18')
+  {'@btl_menu_fight_back.bitmap = Cache.picture("メニューたたかう_背景")' => '@btl_menu_fight_back.bitmap = Bitmap.new(96, 26)',
+   '@btl_menu_fight_back.bitmap.fill_rect(0,0,64,18,@btl_menu_fight_back_color)' => '@btl_menu_fight_back.bitmap.fill_rect(0,0,96,26,@btl_menu_fight_back_color)',
+   '@btl_menu_fight_back.x = Mainxstr+34' => '@btl_menu_fight_back.x = Mainxstr+18',
+   '@btl_menu_fight_back.y = Mainystr+20' => '@btl_menu_fight_back.y = Mainystr+16'}.each do |from,to|
+    raise "Text bounds fight back changed: #{from}" unless battle[3].scan(from).size == 1
+    battle[3].sub!(from, to)
+  end
+  # 같은 z에서는 y가 작은 쪽이 먼저 그려져 배경 띠(y+16)에 가려질 수 있다. 글자를 한 층 위에 둔다.
   oldz = '@btl_menu_fight.z = 253'
   raise 'Text bounds fight sprite z changed' unless battle[3].scan(oldz).size == 1
   battle[3].sub!(oldz, '@btl_menu_fight.z = 254')
