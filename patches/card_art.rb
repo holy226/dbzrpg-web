@@ -2,7 +2,7 @@
 # 한 장의 독립 PNG만 보관한다. native hires= 소유권 변경이나 프레임별 생성은 하지 않는다.
 module WebCardArt
   # 생성 그림 정책 변경을 기존 번들의 패치 본문 대조에도 반영한다.
-  REVISION = 6
+  REVISION = 7
   @image = nil
   def self.image
     @image = Bitmap.new('Hires/Graphics/Pictures/カード関係') if !@image || @image.disposed?

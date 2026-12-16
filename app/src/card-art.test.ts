@@ -1,14 +1,11 @@
 import {expect,it} from 'vitest';
 import {cardRegions,scale2x,cardValue,restoreCardFrames,zLogoPolygons,CARD_KANJI,cardKanjiAt,eraseKanjiInk} from './card-art';
-it('Z는 원판 도트 칸 64개와 일치하는 매끈한 윤곽선 하나이고 180도 대칭이다',()=>{
-  const z=zLogoPolygons(),grid=['.#######','########','##..###.','#.####..','..####.#','.###..##','########','#######.'];
-  expect(z).toHaveLength(1);expect(z[0].color).toBe('#000000');
-  const P=z[0].points,key=(x:number,y:number)=>`${x},${y}`,set=new Set(P.map(([x,y])=>key(x,y)));
-  for(const [x,y]of P)expect(set.has(key(16-x,16-y))).toBe(true);
-  // 계단이 아닌 사선 변이 있어야 부드럽다.
-  expect(P.some(([x,y],i)=>{const [u,v]=P[(i+1)%P.length];return x!==u&&y!==v;})).toBe(true);
-  const inside=(px:number,py:number)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [x1,y1]=P[i],[x2,y2]=P[j];if((y1>py)!==(y2>py)&&px<(x2-x1)*(py-y1)/(y2-y1)+x1)c=!c;}return c;};
-  for(let y=0;y<8;y++)for(let x=0;x<8;x++)expect(inside(x*2+1,y*2+1)?'#':'.').toBe(grid[y][x]);
+it('Z는 각진 굵은 Z에 명조 꼬리(위 획 왼쪽 아래, 아래 획 오른쪽 위)를 붙인 180도 대칭 윤곽선이다',()=>{
+  const z=zLogoPolygons();expect(z).toHaveLength(1);expect(z[0].color).toBe('#000000');
+  const P=z[0].points,key=(x:number,y:number)=>`${Math.round(x*10)},${Math.round(y*10)}`,set=new Set(P.map(([x,y])=>key(x,y)));
+  for(const [x,y]of P){expect(set.has(key(16-x,16-y))).toBe(true);expect(x>=0&&x<=16&&y>=0&&y<=16).toBe(true);}
+  expect(set.has(key(1,1))&&set.has(key(15,1))&&set.has(key(15,15))&&set.has(key(1,15))).toBe(true);
+  expect(set.has(key(1,6.8))&&set.has(key(15,9.2))).toBe(true);
 });
 it('프레임의 원본 볼과 외곽선을 지우고 반대쪽 배경·선을 복원한다',()=>{
   const w=1600,p=new Uint32Array(w*464).fill(0xfff04090);
