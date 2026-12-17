@@ -392,3 +392,11 @@
 - 증거: local/feedback/qa12/{before,after}/result.json·console.txt·PNG, comparison.json, compare-*.png, npm-test.txt·typecheck.txt·build.txt. 재현 도구 qa12-prepare.py/probe.rb/selftest.rb/harness.mjs/compare.py 추가. 초기 계측 전역 상태·인코딩 오류를 수정한 뒤 최종 실행을 새 context로 완료했다.
 - 앱27파일193시험, tsc, build 통과. REPORT-qa12.md 한국어 작성. DISPLAY_PROFILE 유지, **번들 이전 필요**. 아이폰 실기기 시험은 하지 않았다. 게임 자료 추적0/local ignore 확인. push·배포 없이 QA12에서 멈춘다.
 - git add 및 git commit 실제 시도는 공통 메타데이터 index.lock 권한 거부로 모두128 실패했다. 커밋 미생성, 지휘자 커밋 필요. 증거: local/feedback/qa12/git-add.txt, git-commit.txt.
+
+## 2026-12-17 — QA13 전투 선택 창 조판
+
+- 실제 코어에서 피콜로 기술 목록의 커서 0·3·4 상태를 재현했다. 선택 여부와 기술명 픽셀은 무관했다. 원래 확장 blt에서 다음 행을 복사하면 폭렬마광포의 잉크 경계가 Hires y=253→247로 잘리는 것을 출력 단계별로 확인했다. 숫자·커서 출력은 경계를 바꾸지 않았다.
+- 새 battle_selection_layout.rb로 전투 기술 목록·설명, 작전 본문, 전투에서 여는 카드·아이템 이름·설명을 문자열 단위/기본 크기32로 조판한다. 넘치는 문구만 비례 축소하고 소모 KI·아이템 수량 정렬과 일반 카드 목록을 보존한다.
+- 앱28파일196시험, tsc, build 종료 코드0. 실제 코어 QA13 11시험·QA12 12시험 통과. 전후 각15장 캡처, 보존 대상17개·선택 상태6개 비교 모두 픽셀 차이0. 최종 페이지 오류·Ruby 예외·OOB 없음, 시험 세이브·설정 해시 보존.
+- 증거: local/feedback/qa13/{before,after}/result.json·console.txt·diagnostic.txt, comparison.json, compare-*.png, npm-test.txt, typecheck.txt, build.txt. REPORT-qa13.md 한국어 작성. 아이폰 실기기 미시험. DISPLAY_PROFILE 유지, **번들 이전 필요**. 게임 자산 추적0/local ignore 확인. push·배포 없이 QA13에서 멈춘다.
+- git add·commit 실제 시도는 공통 Git 메타데이터 index.lock 권한 거부로 각각128 실패했다. 커밋 미생성, 지휘자 커밋 필요. 증거: local/feedback/qa13/git-add.txt, git-commit.txt.
