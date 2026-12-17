@@ -72,7 +72,7 @@ async function build(version) {
   const writes = [process.stdout.write, process.stderr.write];
   try {
     process.chdir(path.join(root, 'app'));
-    process.env.DBZRPG_BUILD_VERSION = version;
+    process.env.DBZRPG_BUILD_VERSION = version;process.env.DBZRPG_DISPLAY_VERSION = version;
     for (const [index, stream] of [process.stdout, process.stderr].entries()) {
       stream.write = function (chunk, ...args) { log.push(String(chunk));return writes[index].call(this, chunk, ...args); };
     }
@@ -81,7 +81,7 @@ async function build(version) {
   } finally {
     process.stdout.write = writes[0];process.stderr.write = writes[1];
     process.chdir(previousDirectory);
-    if (previousVersion === undefined) delete process.env.DBZRPG_BUILD_VERSION;else process.env.DBZRPG_BUILD_VERSION = previousVersion;
+    if (previousVersion === undefined) delete process.env.DBZRPG_BUILD_VERSION;else process.env.DBZRPG_BUILD_VERSION = previousVersion;delete process.env.DBZRPG_DISPLAY_VERSION;
     await writeFile(path.join(output, `build-${version}.log`), log.join(''));
   }
   const target = path.resolve(snapshots, version);

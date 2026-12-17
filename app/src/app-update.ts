@@ -2,6 +2,7 @@ type UpdateOptions = {
   serviceWorker:ServiceWorkerContainer;
   page:Document;
   version:string;
+  label?:string;
   builtAt:number;
   history?:Pick<Storage,'getItem'|'setItem'|'removeItem'>;
   isPlaying:()=>boolean;
@@ -102,7 +103,7 @@ export function createAppUpdater(options:UpdateOptions) {
         const version=active?await workerVersion(active):undefined;
         if(!version)throw Error('새 판 응답 없음');
         if(version.version!==options.version){pending=true;targetVersion=version.version;options.message('새 판이 준비됐습니다. 저장한 뒤 다시 시작해 주세요.');options.notify();apply();}
-        else options.message(`이미 최신 판입니다 (${options.version})`);
+        else options.message(`이미 최신 판입니다 (${options.label??options.version})`);
       }catch(error){options.log(error);options.message('새 판을 받지 못했습니다. 다시 시도해 주세요.');}
       finally{checking=false;}
     },

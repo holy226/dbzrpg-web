@@ -4,6 +4,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { patchOpfsReadCache } from './opfs-read-cache.mjs';
 import { patchCanvasSize } from './canvas-size.mjs';
+import { displayVersion, gitCommitCount } from './display-version.mjs';
 async function files(dir,prefix=''){
   const out=[];
   for(const entry of await readdir(dir,{withFileTypes:true})){
@@ -23,8 +24,9 @@ for(const path of inputs.sort()){
   digest.update(path+'\0'+content.length+'\0').update(content);
 }
 const version=process.env.DBZRPG_BUILD_VERSION?.trim()||digest.digest('hex').slice(0,16);
+const label=process.env.DBZRPG_DISPLAY_VERSION?.trim()||displayVersion(gitCommitCount());
 const builtAt=Date.now();
-await build({base:'./',define:{'import.meta.env.VITE_APP_BUILD_VERSION':JSON.stringify(version),'import.meta.env.VITE_APP_BUILD_TIME':String(builtAt)},build:{target:'es2022'}});
+await build({base:'./',define:{'import.meta.env.VITE_APP_BUILD_VERSION':JSON.stringify(version),'import.meta.env.VITE_APP_DISPLAY_VERSION':JSON.stringify(label),'import.meta.env.VITE_APP_BUILD_TIME':String(builtAt)},build:{target:'es2022'}});
 // 읽기 전용 OPFS Blob의 작은 반복 읽기를 8블록으로 재사용한다(보존 버퍼 최대 512KiB).
 // 생성 JS가 바뀌면 묵묵히 잘못 패치하지 않고 빌드를 중단한다.
 const runnerPath='dist/runner/mkxp-z_libretro.js';

@@ -7,7 +7,7 @@ class Worker extends EventTarget {
   postMessage(_message: unknown, ports: MessagePort[]) { ports[0].postMessage({version:this.version,builtAt:this.builtAt}); }
 }
 
-function fixture(isolated = true, history?:Pick<Storage,'getItem'|'setItem'|'removeItem'>) {
+function fixture(isolated = true, history?:Pick<Storage,'getItem'|'setItem'|'removeItem'>, label?:string) {
   const active = new Worker();
   const registration = Object.assign(new EventTarget(), {
     active, installing:null as Worker|null, waiting:null as Worker|null,
@@ -23,7 +23,7 @@ function fixture(isolated = true, history?:Pick<Storage,'getItem'|'setItem'|'rem
   const updater=createAppUpdater({
     serviceWorker:sw as unknown as ServiceWorkerContainer,
     page:page as unknown as Document, version:'A', builtAt:100, isPlaying:()=>playing,
-    isIsolated:()=>isolated, reload, notify, message, confirm, log,history,
+    isIsolated:()=>isolated, reload, notify, message, confirm, log,history,label,
   });
   const change=(version:string)=>{
     const worker=new Worker(version);registration.active=worker;sw.controller=worker;
@@ -72,6 +72,11 @@ it('수동 확인에서 새 판이면 활성화를 기다리고 확인 없이 �
   await f.updater.check();expect(f.confirm).toHaveBeenCalledTimes(1);expect(f.reload).not.toHaveBeenCalled();
   expect(f.message).toHaveBeenLastCalledWith('새 판이 준비됐습니다. 저장한 뒤 다시 시작해 주세요.');
   f.confirm.mockReturnValue(true);await f.updater.check();expect(f.reload).toHaveBeenCalledTimes(1);
+});
+
+it('최신 판 안내는 내부 해시 대신 화면용 버전을 보여 준다',async()=>{
+  const f=fixture(true,undefined,'v1.0.70');await f.updater.start('./');await f.updater.check();
+  expect(f.message).toHaveBeenLastCalledWith('이미 최신 판입니다 (v1.0.70)');
 });
 
 it('최신 판과 서버 연결 실패를 구분하고 복귀 중 실패는 조용히 기록한다',async()=>{
