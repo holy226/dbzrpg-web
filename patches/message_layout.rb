@@ -45,7 +45,23 @@ if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
   share=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('def output_ed_mozi') }
   battle=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Scene_Db_Battle <') }
   message=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Window_Message <') }
-  raise 'Message layout scripts missing' unless share && battle && message
+  story=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Scene_Story_So_Far') }
+  raise 'Message layout scripts missing' unless share && battle && message && story
+  story[3]+=<<'RUBY'
+
+class Scene_Story_So_Far
+  alias_method :web_message_layout_title, :create_window
+  def create_window
+    web_message_layout_title
+    # 제목도 본문과 같은 크기로 키워 창 가운데에 다시 쓴다.
+    c=@titale_window.contents
+    c.clear
+    c.font.size=WebMessageLayout::SIZE+4
+    c.font.color.set(0,0,0)
+    c.draw_text(0,0,c.width,c.height,'줄거리',1)
+  end
+end
+RUBY
   share[3]+=<<'RUBY'
 
 module Share
