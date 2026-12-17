@@ -384,3 +384,11 @@
 - 최종 before-final/after-final 각각 7장 완료, 예외·페이지 오류 없음, 세이브·설정 해시 보존. 코어 회귀 시험 3개 통과, 대조군 숫자 배경 시험 실패를 확인했다. 상태·카드·상점·전투 상단 전체 픽셀 변경 0. 증거: local/feedback/qa10/comparison.json, 각 실행 result.json·console-live.txt·PNG와 확대 비교.
 - 앱 26파일 190시험, tsc, build 통과. 초기 시험 계측 alias 재귀 오류는 계측 prepend/super로 수정해 최종 실행에서 해소했다. QA7 probe 원복 및 qa7-prepare 재실행 완료. 한국어 REPORT-qa10.md 작성, push·배포 없이 QA10에서 멈춘다.
 - 커밋 준비의 git add가 외부 공통 Git 메타데이터 index.lock 쓰기 권한 거부로 실패했다. 커밋은 생성하지 못했으며 지휘자 커밋 필요. 상세 오류는 REPORT-qa10.md에 기록했다. 게임 자료 추적 0 및 local ignore 확인.
+
+## 2026-12-17 — QA12 전투 메시지·줄거리 확대
+
+- 새 message_layout.rb를 preload 마지막에 등록했다. 전투 메시지는 마커가 붙은 contents에서만 문자열 단위로 Noto 32 조판, 일반 폭 공백, 넘치는 줄만 축소한다. 창 하단478px, 32px 행 간격을 확보했다. 줄거리는 원래 별도 Window_Message 경로였으며 줄 단위 조판·3행 페이지, 짧은 창2행 페이지를 적용했다.
+- 실제 무음 Chrome/mkxp-z 코어 전후 캡처 완료. 최종 이후10장, 코어 시험12개, 오류0, 세이브·설정 해시 보존. 전투 알파 잉크 높이28→41px(1.46배), 캡처 검은 잉크 기준 메시지1.52배·줄거리1.64배. 상태·카드·실제 연출 및 한글 순간이동 스킬 출력의 전체 화면 픽셀 차이 모두0.
+- 증거: local/feedback/qa12/{before,after}/result.json·console.txt·PNG, comparison.json, compare-*.png, npm-test.txt·typecheck.txt·build.txt. 재현 도구 qa12-prepare.py/probe.rb/selftest.rb/harness.mjs/compare.py 추가. 초기 계측 전역 상태·인코딩 오류를 수정한 뒤 최종 실행을 새 context로 완료했다.
+- 앱27파일193시험, tsc, build 통과. REPORT-qa12.md 한국어 작성. DISPLAY_PROFILE 유지, **번들 이전 필요**. 아이폰 실기기 시험은 하지 않았다. 게임 자료 추적0/local ignore 확인. push·배포 없이 QA12에서 멈춘다.
+- git add 및 git commit 실제 시도는 공통 메타데이터 index.lock 권한 거부로 모두128 실패했다. 커밋 미생성, 지휘자 커밋 필요. 증거: local/feedback/qa12/git-add.txt, git-commit.txt.

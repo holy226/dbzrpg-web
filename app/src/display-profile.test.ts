@@ -27,7 +27,7 @@ it('그림자는 기본 끔이며 두 품질 모두 기존 preload 뒤에 정책
   expect(normalizeTextShadow(undefined)).toBe(false);expect(normalizeTextShadow('true')).toBe(false);expect(normalizeTextShadow(true)).toBe(true);
   for(const quality of ['high','basic'] as const){
     const off=displayConfig({preloadScript:['keep.rb',SHADOW_PATH,SHADOW_PATH]},quality);
-    expect(off.webTextShadow).toBe(false);expect(off.preloadScript).toEqual(['keep.rb',SHADOW_PATH,'Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb']);
+    expect(off.webTextShadow).toBe(false);expect(off.preloadScript).toEqual(['keep.rb',SHADOW_PATH,'Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb']);
     expect(displayConfig(off,quality,true).webTextShadow).toBe(true);
   }
   expect(shadowPatch(false)).toContain('ENABLED = false');expect(shadowPatch(true)).toContain('ENABLED = true');
@@ -35,9 +35,9 @@ it('그림자는 기본 끔이며 두 품질 모두 기존 preload 뒤에 정책
 
 it('통합 프로필은 새 패치를 정해진 순서로 한 번씩 등록한다',()=>{
   for(const quality of ['high','basic'] as const){
-    const paths=['Web/text_shadow.rb','Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb'];
+    const paths=['Web/text_shadow.rb','Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb'];
     const config=displayConfig({preloadScript:['keep.rb',...paths.reverse(),...paths]},quality);
-    expect(config.preloadScript).toEqual(['keep.rb','Web/text_shadow.rb','Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb']);
+    expect(config.preloadScript).toEqual(['keep.rb','Web/text_shadow.rb','Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb']);
     expect(config.webDisplayProfile).toBe('noto-h2-v3');
     expect(displayConfig(config,quality)).toEqual(config);
   }
