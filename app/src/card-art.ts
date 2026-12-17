@@ -85,6 +85,13 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
       const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
       const k=Math.min(50/tw,50/th);c.translate(i*64+32,160);c.scale(k,k);
       c.fillText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
+      // 전투에서 맞는 유파 카드가 깜빡일 때 쓰는 240행 주황 한자도 같은 명조로 다시 쓴다.
+      if(image.height>=272){
+        c.clearRect(i*64,480,64,64);
+        c.save();c.font='48px WebKanjiSerif';c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle='#ff7830';
+        c.translate(i*64+32,512);c.scale(k,k);
+        c.fillText(label,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);c.restore();
+      }
     }
   }
   const disc=(x:number,y:number,r:number,fill:string|CanvasGradient)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill();};
