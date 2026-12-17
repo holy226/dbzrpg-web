@@ -59,6 +59,12 @@ export class GameRunner {
     }catch(e){diagnostics.fail(e);throw e;}
   }
   input(button:string,down:boolean){if(!this.instance)return;if(down)void this.unlockAudio();(down?this.instance.pressDown:this.instance.pressUp).call(this.instance,button);}
+  // 페이지를 다시 열기 전에 실행기·스레드·그래픽 메모리를 돌려준다. 아이폰은 이전 메모리를 늦게 비운다.
+  shutdown(canvas?:HTMLCanvasElement){
+    clearInterval(this.timer);const instance=this.instance;this.instance=undefined;
+    try{instance?.exit({removeCanvas:false});}catch(e){console.error('실행기 종료 실패',e);}
+    try{(canvas?.getContext('webgl2')??canvas?.getContext('webgl'))?.getExtension('WEBGL_lose_context')?.loseContext();}catch{}
+  }
   async unlockAudio(){if(typeof window!=='undefined')await wakeAudio();}
   // 이 코어의 C 명령 직접 호출은 스레드 경계를 깨므로 JS 메인 루프를 멈춘다.
   pause(){diagnostics.performance.pause();clearInterval(this.timer);(this.instance?.getEmscripten().Module as any)?.pauseMainLoop?.();}

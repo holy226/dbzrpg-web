@@ -1,6 +1,8 @@
 import {expect,it,vi} from 'vitest';
 import {confirmTitleReturn,markSkipOpening,requestTitleReturn,takeTitleReturn,TITLE_RETURN_KEY} from './title-return';
 import {webPatches,displayConfig} from './display-profile';
+import {GameRunner} from './runner';
+vi.mock('./audio',()=>({trackAudio(){},wakeAudio:async()=>{}}));
 const memory=()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);},m};};
 it('확인 취소는 메뉴와 게임을 그대로 둔다',()=>{
   const actions:string[]=[];expect(confirmTitleReturn(()=>false,()=>actions.push('return'))).toBe(false);expect(actions).toEqual([]);
@@ -36,4 +38,9 @@ it('준비 표식이 있는 폴더에만 건너뛰기 표식을 쓴다',async()=
   const game=dir('saves/a/game',['Save1.rvdata','.web-title-ready'],{});
   const root=dir('',[],{saves:dir('saves',['x'],{a:dir('saves/a',['WebSettings.ini'],{game})})});
   expect(await markSkipOpening(root)).toBe(true);expect(written).toEqual(['saves/a/game/.web-title-skip:1']);
+});
+it('다시 열기 전 실행기를 종료하고 참조를 버린다',()=>{
+  const r=new GameRunner(),exit=vi.fn();r.instance={exit} as any;
+  r.shutdown();expect(exit).toHaveBeenCalledWith({removeCanvas:false});expect(r.instance).toBeUndefined();
+  r.instance={exit:()=>{throw Error('x');}} as any;expect(()=>r.shutdown()).not.toThrow();expect(r.instance).toBeUndefined();
 });

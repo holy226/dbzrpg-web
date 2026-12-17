@@ -58,6 +58,11 @@ try{
  await page.waitForFunction(()=>{const s=document.querySelector('#start');return s&&!s.disabled&&!s.closest('[hidden]')&&document.querySelector('#status')?.textContent.includes('타이틀 복귀 준비');},null,{timeout:300000});result.readyMessage=true;await page.click('#start');
  await waitLog(/skip opening=true/,600000);result.secondBoot='skip opening=true';
  for(const s of [8,16,24]){await page.waitForTimeout(8000);await shot('2-after-return-'+s+'s');}
+ let navAfter=0;page.on('framenavigated',f=>{if(f===page.mainFrame())navAfter++;});
+ const tap=async k=>{await page.locator('#canvas').focus();await page.keyboard.down(k);await page.waitForTimeout(150);await page.keyboard.up(k);await page.waitForTimeout(1500);};
+ await tap('z');await page.waitForTimeout(3000);await shot('3-load-menu');await tap('z');
+ for(const s of [10,20,40]){await page.waitForTimeout(s===10?10000:s===20?10000:20000);await shot('4-loaded-'+s+'s');}
+ result.navigationsAfterLoad=navAfter;result.loadLog=(await page.locator('#diagnostic-log').inputValue()).split('\n').filter(l=>/error|exception|WASM|abort|Ruby|ERR/i.test(l)).slice(-15);
  result.titleReturnFlagCleared=await page.evaluate(()=>sessionStorage.getItem('dbzrpg-title-return'));
  result.done=true;
 }catch(e){result.errors.push(e.stack);process.exitCode=1;await page.screenshot({path:out+'/failure.png'}).catch(()=>{});}
