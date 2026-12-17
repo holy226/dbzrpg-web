@@ -400,3 +400,12 @@
 - 앱28파일196시험, tsc, build 종료 코드0. 실제 코어 QA13 11시험·QA12 12시험 통과. 전후 각15장 캡처, 보존 대상17개·선택 상태6개 비교 모두 픽셀 차이0. 최종 페이지 오류·Ruby 예외·OOB 없음, 시험 세이브·설정 해시 보존.
 - 증거: local/feedback/qa13/{before,after}/result.json·console.txt·diagnostic.txt, comparison.json, compare-*.png, npm-test.txt, typecheck.txt, build.txt. REPORT-qa13.md 한국어 작성. 아이폰 실기기 미시험. DISPLAY_PROFILE 유지, **번들 이전 필요**. 게임 자산 추적0/local ignore 확인. push·배포 없이 QA13에서 멈춘다.
 - git add·commit 실제 시도는 공통 Git 메타데이터 index.lock 권한 거부로 각각128 실패했다. 커밋 미생성, 지휘자 커밋 필요. 증거: local/feedback/qa13/git-add.txt, git-commit.txt.
+
+## 2026-12-17 — QA14 타이틀로 돌아가기
+
+- ★ 일시정지 메뉴에 확인창을 거치는 타이틀 복귀를 추가했다. 패드 매핑과 분리된 PhysFS 파일 신호를 WasmFS 위치 0에 기록한다. 복원 중 차단, 취소 시 정지 유지, 페이지 새로고침 없음.
+- native Reset은 원본 resize_screen alias 재평가 재귀로 실패했다. 내부 __reset__ API도 샌드박스 미노출이어서, 새 title_return.rb의 Request 예외로 내부 루프를 Main까지 중단하고 공개 오디오 정지·렌더 객체 dispose·전역 초기화 후 Main만 재시작한다. Graphics.wait 분할과 OP 플래그 해제 포함. preload 등록, DISPLAY_PROFILE 유지, **번들 이전 필요**.
+- 실제 무음 Chrome/mkxp-z에서 필드·전투·연출·상태·대사 대기·긴 Graphics.wait·실제 input_loop_run·OP 맵의 복귀→타이틀→실제 이어하기 로드→카드 선택을 확인했다. 추가 실제 마광포 처리 중 복귀도 통과했다. 게임 캡처31장/코어 단언31개, 새 게임2회, 세이브·설정 SHA-256 보존, 페이지 이동0, 최종 Ruby 예외·페이지 예외·WASM OOB 없음.
+- 증거: local/feedback/qa14/{after,skill}/result.json·console-live.txt·PNG, verification.json, contact-sheet.jpg. 신호 재요청 시 writeFile이 [0,1]로 추가되던 현상을 위치0 write로 수정하고 반복 복귀를 검증했다. 독립 검토의 OP 플래그 지적 반영. 장면 구성은 로컬 계측이며 초기 전투 이벤트38/205를 생략했다. 아이폰/실물8BitDo 및 전체 이벤트·필살기는 미시험.
+- 앱30파일205시험, npx tsc --noEmit -p ., build 모두 종료코드0. REPORT-qa14.md 한국어 작성. 게임 자산 추적0/local ignore 확인, push·배포 없이 QA14에서 멈춘다.
+- git add 실제 시도는 공통 Git 메타데이터 index.lock 권한 거부로128 실패했다. commit --only도 신규 파일이 미등록 상태라 pathspec 오류로1 실패했다. 커밋 미생성, 지휘자 커밋 필요. 증거: local/feedback/qa14/git-add.txt·git-commit.txt·git-exits.txt.

@@ -57,6 +57,23 @@ export class GameRunner {
     }catch(e){diagnostics.fail(e);throw e;}
   }
   input(button:string,down:boolean){if(!this.instance)return;if(down)void this.unlockAudio();(down?this.instance.pressDown:this.instance.pressUp).call(this.instance,button);}
+  returnToTitle(){
+    if(this.restoring)throw Error('세이브 복원 중에는 타이틀로 돌아갈 수 없습니다. 다시 열어 주세요.');
+    if(!this.instance)throw Error('게임 실행기가 준비되지 않았습니다.');
+    // Ruby의 /Save는 PhysFS 가상 경로다. 준비 표식으로 실제 WasmFS 경로를 찾는다.
+    const fs=this.instance.getEmscriptenFS();
+    const find=(path:string):string|undefined=>{
+      const names=fs.readdir(path);
+      if(names.includes('.web-title-ready'))return path;
+      for(const name of names){if(name==='.'||name==='..')continue;const child=path+'/'+name;if((fs.stat(child).mode&0xf000)===0x4000){const found=find(child);if(found)return found;}}
+    };
+    const path=find(MOUNT+'/saves/mkxp-z');
+    if(!path)throw Error('타이틀 복귀 패치가 준비되지 않았습니다. 게임을 다시 열어 주세요.');
+    // 이 WasmFS의 writeFile은 기존 파일 뒤에 붙인다. 위치 0을 지정해 반복 요청도 덮어쓴다.
+    const stream=fs.open(path+'/.web-title-return','w');
+    try{fs.write(stream,new Uint8Array([1]),0,1,0);}finally{fs.close(stream);}
+    this.resume();
+  }
   async unlockAudio(){if(typeof window!=='undefined')await wakeAudio();}
   // 이 코어의 C 명령 직접 호출은 스레드 경계를 깨므로 JS 메인 루프를 멈춘다.
   pause(){diagnostics.performance.pause();clearInterval(this.timer);(this.instance?.getEmscripten().Module as any)?.pauseMainLoop?.();}
