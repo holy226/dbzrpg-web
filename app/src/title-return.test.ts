@@ -1,17 +1,7 @@
-import {afterEach,expect,it,vi} from 'vitest';
-import {GameRunner} from './runner';
-import {confirmTitleReturn} from './title-return';
+import {expect,it,vi} from 'vitest';
+import {confirmTitleReturn,markSkipOpening,requestTitleReturn,takeTitleReturn,TITLE_RETURN_KEY} from './title-return';
 import {webPatches,displayConfig} from './display-profile';
-vi.mock('./audio',()=>({trackAudio(){},wakeAudio:async()=>{}}));
-afterEach(()=>vi.useRealTimers());
-it('타이틀 복귀는 전용 임시 파일만 기록한 후 재개한다',()=>{
-  vi.useFakeTimers();const events:unknown[]=[];const r=new GameRunner();
-  r.instance={getEmscriptenFS:()=>({readdir:()=>['.web-title-ready'],open:(p:string,m:string)=>{events.push(['open',p,m]);return {fd:7};},write:(f:any,b:Uint8Array,o:number,n:number,p:number)=>events.push(['write',f.fd,Array.from(b),o,n,p]),close:(f:any)=>events.push(['close',f.fd])}),getEmscripten:()=>({Module:{resumeMainLoop:()=>events.push('resume')}})} as any;
-  r.returnToTitle();r.pause();expect(events).toEqual([['open','/nostalgist/persistent/saves/mkxp-z/.web-title-return','w'],['write',7,[1],0,1,0],['close',7],'resume']);
-});
-it('세이브 복원 중에는 복귀 신호를 기록하지 않는다',async()=>{
-  const r=new GameRunner();await r.prepareRestore();expect(()=>r.returnToTitle()).toThrow('세이브 복원');
-});
+const memory=()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);},m};};
 it('확인 취소는 메뉴와 게임을 그대로 둔다',()=>{
   const actions:string[]=[];expect(confirmTitleReturn(()=>false,()=>actions.push('return'))).toBe(false);expect(actions).toEqual([]);
 });
@@ -19,7 +9,31 @@ it('확인 문구를 보여 준 뒤 승인 시에만 실행한다',()=>{
   const actions:string[]=[];expect(confirmTitleReturn(text=>{actions.push(text);return true;},()=>actions.push('return'))).toBe(true);
   expect(actions).toEqual(['저장하지 않은 진행은 사라집니다. 타이틀로 돌아갈까요?','return']);
 });
-it('복귀 패치를 번들과 preload 목록에 등록한다',()=>{
-  expect(webPatches(false)['Web/title_return.rb']).toContain('class Request < Exception');
+it('복귀는 게임 내부 초기화 없이 표식을 남기고 세이브를 보관한 뒤 페이지를 다시 연다',async()=>{
+  const s=memory(),events:string[]=[];
+  await requestTitleReturn(s,async()=>{events.push('flush');},()=>events.push('reload'));
+  expect(s.m.get(TITLE_RETURN_KEY)).toBe('1');expect(events).toEqual(['flush','reload']);
+});
+it('세이브 보관이 실패하거나 멈춰도 페이지는 다시 연다',async()=>{
+  const s=memory(),reload=vi.fn();
+  await requestTitleReturn(s,async()=>{throw Error('x');},reload);expect(reload).toHaveBeenCalledTimes(1);
+  vi.useFakeTimers();const stuck=requestTitleReturn(s,()=>new Promise(()=>{}),reload,3000);await vi.advanceTimersByTimeAsync(3000);await stuck;vi.useRealTimers();
+  expect(reload).toHaveBeenCalledTimes(2);
+});
+it('복귀 표식은 한 번만 읽힌다',()=>{
+  const s=memory();expect(takeTitleReturn(s)).toBe(false);s.setItem(TITLE_RETURN_KEY,'1');expect(takeTitleReturn(s)).toBe(true);expect(takeTitleReturn(s)).toBe(false);
+});
+it('복귀 패치는 오프닝 건너뛰기만 하고 게임 루프를 건드리지 않는다',()=>{
+  const source=webPatches(false)['Web/title_return.rb'];
+  expect(source).toContain('.web-title-skip');expect(source).not.toContain('Graphics');expect(source).not.toContain('ObjectSpace');
   expect(displayConfig({},'high').preloadScript).toContain('Web/title_return.rb');
+});
+it('준비 표식이 있는 폴더에만 건너뛰기 표식을 쓴다',async()=>{
+  const written:string[]=[];
+  const dir=(path:string,files:string[],dirs:Record<string,any>):any=>({kind:'directory',async *entries(){for(const f of files)yield [f,{kind:'file'}];for(const [n,d] of Object.entries(dirs))yield [n,d];},
+    async getFileHandle(n:string){return {async createWritable(){return {async write(b:Uint8Array){written.push(path+'/'+n+':'+Array.from(b));},async close(){}};}};},
+    async getDirectoryHandle(n:string){return dirs[n];}});
+  const game=dir('saves/a/game',['Save1.rvdata','.web-title-ready'],{});
+  const root=dir('',[],{saves:dir('saves',['x'],{a:dir('saves/a',['WebSettings.ini'],{game})})});
+  expect(await markSkipOpening(root)).toBe(true);expect(written).toEqual(['saves/a/game/.web-title-skip:1']);
 });
