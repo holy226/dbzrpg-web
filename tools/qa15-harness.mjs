@@ -55,6 +55,7 @@ try{
  await page.click('#pause');
  const dialog=page.waitForEvent('dialog');const click=page.click('#return-title');const d=await dialog;result.confirmText=d.message();await d.accept();await click;
  await page.waitForEvent('load',{timeout:60000});result.reloaded=true;
+ await page.waitForFunction(()=>{const s=document.querySelector('#start');return s&&!s.disabled&&!s.closest('[hidden]')&&document.querySelector('#status')?.textContent.includes('타이틀 복귀 준비');},null,{timeout:300000});result.readyMessage=true;await page.click('#start');
  await waitLog(/skip opening=true/,600000);result.secondBoot='skip opening=true';
  for(const s of [8,16,24]){await page.waitForTimeout(8000);await shot('2-after-return-'+s+'s');}
  result.titleReturnFlagCleared=await page.evaluate(()=>sessionStorage.getItem('dbzrpg-title-return'));
