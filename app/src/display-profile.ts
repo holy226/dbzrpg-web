@@ -1,4 +1,5 @@
 import titleReturnSource from '../../patches/title_return.rb?raw';
+import methodSplitSource from '../../patches/method_split.rb?raw';
 import {ZipReader} from './archive';
 import performanceSource from '../../patches/performance.rb?raw';
 import dataCacheSource from '../../patches/data_cache.rb?raw';
@@ -44,7 +45,9 @@ export function webPatches(shadow:boolean):Record<string,string>{
     'Web/status_badge.rb':statusBadgeSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),
     'Web/message_layout.rb':messageLayoutSource.replace(/\r\n/g,'\n'),
     'Web/battle_selection_layout.rb':battleSelectionLayoutSource.replace(/\r\n/g,'\n'),
-    'Web/title_return.rb':titleReturnSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n')};
+    'Web/title_return.rb':titleReturnSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),
+    // 반드시 마지막: 다른 패치가 원문을 다 고친 뒤 거대 메서드를 나눈다.
+    'Web/method_split.rb':methodSplitSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n')};
 }
 export function renderSize(quality:TextQuality){return quality==='high'?{width:1280,height:960}:{width:640,height:480};}
 export async function readBundleTextQuality(blob:Blob):Promise<TextQuality>{
