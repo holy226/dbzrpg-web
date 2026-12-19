@@ -14,3 +14,8 @@ it('복원 준비는 진행 중인 세이브 쓰기가 끝날 때까지 기다�
   const r=fixture();let finish!:()=>void;disk.write.mockImplementationOnce(()=>new Promise<void>(resolve=>{finish=resolve;}));
   const write=r.flush();await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));let ready=false;const prepare=r.prepareRestore().then(()=>{ready=true;});await Promise.resolve();expect(ready).toBe(false);finish();await write;await prepare;expect(ready).toBe(true);
 });
+it('일시정지 동안은 시작 멈춤 감시를 쉬고 재개하면 다시 센다',async()=>{
+  vi.useFakeTimers();const {diagnostics}=await import('./diagnostics');const r=fixture();diagnostics.begin();diagnostics.started();
+  diagnostics.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');r.pause();vi.advanceTimersByTime(60000);expect(diagnostics.watch.stalled()).toBe(false);
+  r.resume();vi.advanceTimersByTime(20001);expect(diagnostics.watch.stalled()).toBe(true);diagnostics.watch.stop();
+});

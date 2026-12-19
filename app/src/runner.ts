@@ -67,8 +67,8 @@ export class GameRunner {
   }
   async unlockAudio(){if(typeof window!=='undefined')await wakeAudio();}
   // 이 코어의 C 명령 직접 호출은 스레드 경계를 깨므로 JS 메인 루프를 멈춘다.
-  pause(){diagnostics.performance.pause();clearInterval(this.timer);(this.instance?.getEmscripten().Module as any)?.pauseMainLoop?.();}
-  resume(){if(this.restoring)return;diagnostics.performance.resume();(this.instance?.getEmscripten().Module as any)?.resumeMainLoop?.();this.scheduleFlush();void this.unlockAudio();}
+  pause(){diagnostics.performance.pause();diagnostics.watch.pause();clearInterval(this.timer);(this.instance?.getEmscripten().Module as any)?.pauseMainLoop?.();}
+  resume(){if(this.restoring)return;diagnostics.performance.resume();diagnostics.watch.resume();(this.instance?.getEmscripten().Module as any)?.resumeMainLoop?.();this.scheduleFlush();void this.unlockAudio();}
   private scheduleFlush(){clearInterval(this.timer);if(this.fallback&&!this.restoring)this.timer=setInterval(()=>{void this.flush().catch(e=>console.error('세이브 보관 실패',e));},3000);}
   async prepareRestore(){this.pause();const final=this.flush();this.restoring=true;await final;}
   cancelRestore(){this.restoring=false;}

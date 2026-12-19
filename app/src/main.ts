@@ -11,6 +11,7 @@ import {recordEnvironment} from './capabilities';
 import {setAudioMuted,wakeAudio,onAudioRecovery} from './audio';
 import {createAppUpdater} from './app-update';
 import {finishGameFileWorker} from './game-file-worker';
+import {noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage} from './start-watchdog';
 
 diagnostics.install(window);
 
@@ -69,6 +70,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$<HTMLDetailsElemen
 $('copy-diagnostics').onclick=async()=>{const text=diagnostics.text();try{await navigator.clipboard.writeText(text);$('copy-status').textContent=' 복사했습니다.';}catch(e){diagnostics.log('복사 실패',e);const area=$<HTMLTextAreaElement>('diagnostic-log');area.focus();area.select();area.setSelectionRange(0,area.value.length);$('copy-status').textContent=' 자동 복사가 차단됐습니다. 아래 기록을 길게 눌러 복사해 주세요.';}};
 void recordEnvironment().catch(e=>diagnostics.log('환경 검사 실패',e));
 const runner=new GameRunner(), mux=new InputMux((b,d)=>runner.input(b,d));let busy=false,running=false,starting=false,displayReady=false,titleReturn=takeTitleReturn(sessionStorage);
+const startRecovered=takeStartRecovered(sessionStorage);
+// 시작하다 엔진이 출력 없이 멈추면 같은 문서에서 되살리지 않고 실행 환경을 새로 연다.
+diagnostics.onReady=()=>clearStartRetry(sessionStorage);
+// 멈춘 코어를 종료하려다 같이 묶일 수 있어 종료 호출 없이 바로 새로 연다. 같은 탭에서 두 번째부터는 느린 시작일 수 있어 기다린다.
+diagnostics.onStall=()=>{if(!running&&!starting)return;const count=noteStartStall(sessionStorage);
+  if(count>1){diagnostics.log('시작 멈춤',`${count}번째 · 이미 한 번 새로 열었으므로 계속 기다립니다.`);diagnostics.save();return;}
+  mux.clear();diagnostics.log('시작 멈춤','실행 환경을 새로 엽니다.');diagnostics.save();status('게임 엔진이 멈춰 다시 여는 중…');location.reload();};
 let activeQuality:TextQuality='high';let textQuality:TextQuality='high';let textShadow=false;
 const status=(s:string)=>{$('status').textContent=s;};
 const buildVersion=import.meta.env.VITE_APP_BUILD_VERSION??'dev';
@@ -156,5 +164,5 @@ function checkOfflineReady(){
   controller.postMessage({type:'CACHE_APP'},[channel.port2]);
 }
 if(updater)navigator.serviceWorker.addEventListener('controllerchange',checkOfflineReady);
-async function boot(){try{textQuality=normalizeTextQuality(await kv(TEXT_QUALITY_KEY));$<HTMLSelectElement>('text-quality').value=textQuality;textShadow=normalizeTextShadow(await kv(TEXT_SHADOW_KEY));$<HTMLSelectElement>('text-shadow').value=textShadow?'on':'off';await refresh();await prepareSavedGame();if(titleReturn&&displayReady&&await activeGame())status('타이틀 복귀 준비 완료 · 「게임 시작」을 누르면 오프닝 없이 바로 타이틀로 갑니다.');if(!updater)throw Error('이 브라우저는 오프라인 설치를 지원하지 않습니다.');await updater.start(import.meta.env.BASE_URL);await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller){await new Promise<void>(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));}if(!crossOriginIsolated){status('격리 환경을 적용하는 중입니다.');return;}checkOfflineReady();}catch(e){status((e as Error).message);}}
+async function boot(){try{textQuality=normalizeTextQuality(await kv(TEXT_QUALITY_KEY));$<HTMLSelectElement>('text-quality').value=textQuality;textShadow=normalizeTextShadow(await kv(TEXT_SHADOW_KEY));$<HTMLSelectElement>('text-shadow').value=textShadow?'on':'off';await refresh();await prepareSavedGame();const previousStall=diagnostics.previousStall();if(startRecovered&&displayReady&&await activeGame())status(startRecoveredMessage(startRecovered));else if(previousStall&&displayReady&&await activeGame())status(previousStall+' · 「게임 시작」을 다시 눌러 보세요.');else if(titleReturn&&displayReady&&await activeGame())status('타이틀 복귀 준비 완료 · 「게임 시작」을 누르면 오프닝 없이 바로 타이틀로 갑니다.');if(!updater)throw Error('이 브라우저는 오프라인 설치를 지원하지 않습니다.');await updater.start(import.meta.env.BASE_URL);await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller){await new Promise<void>(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));}if(!crossOriginIsolated){status('격리 환경을 적용하는 중입니다.');return;}checkOfflineReady();}catch(e){status((e as Error).message);}}
 void boot();

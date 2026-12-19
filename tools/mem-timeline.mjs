@@ -1,5 +1,5 @@
 // 실제 코어의 WASM 메모리를 0.25초 간격으로 재고 진단 기록 줄과 시간을 맞춘다 (Claude).
-// 사용: QUALITY=high|basic MEM_OUT=local/feedback/mem-high node tools/mem-timeline.mjs
+// 사용: QUALITY=high|basic MEM_OUT=local/feedback/mem-high [MEM_URL=https://.../] node tools/mem-timeline.mjs
 import {createRequire} from 'node:module';
 import {resolve} from 'node:path';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
@@ -20,11 +20,11 @@ try{
   if(!['document','script'].includes(route.request().resourceType()))return route.continue();
   const response=await route.fetch();await route.fulfill({response,headers:{...response.headers(),'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}});
  });
- await page.goto('http://127.0.0.1:8821/dbzrpg/');
+ await page.goto(''+(process.env.MEM_URL??'http://127.0.0.1:8821/dbzrpg/')+'');
  await page.locator('#bundle').waitFor({state:'attached'});
  await page.evaluate(()=>{const i=document.createElement('input');i.type='file';i.id='qa7-seed';document.body.append(i);});
  const cdp=await context.newCDPSession(page),{root}=await cdp.send('DOM.getDocument');
- await cdp.send('Storage.overrideQuotaForOrigin',{origin:'http://127.0.0.1:8821',quotaSize:4*1024**3});
+ await cdp.send('Storage.overrideQuotaForOrigin',{origin:new URL(process.env.MEM_URL??'http://127.0.0.1:8821/').origin,quotaSize:4*1024**3});
  const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#qa7-seed'});
  await cdp.send('DOM.setFileInputFiles',{nodeId,files:[resolve('../rpg-web/local/runner/aeth/aetherion.mkxpz')]});
  await page.evaluate(async([saves,quality])=>{

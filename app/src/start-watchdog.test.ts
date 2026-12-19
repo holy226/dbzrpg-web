@@ -1,0 +1,50 @@
+import {expect,it} from 'vitest';
+import {StartWatchdog,noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage,START_RETRY_KEY,START_RECOVERED_KEY} from './start-watchdog';
+const memory=()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);},m};};
+const clock=()=>{let t=0;return {now:()=>t,add:(ms:number)=>{t+=ms;}};};
+it('저장소를 연 직후 20초 넘게 출력이 없으면 멈춤으로 본다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();
+  w.output('[OPFS] Mount OPFS at /nostalgist/persistent');c.add(20000);expect(w.stalled()).toBe(false);
+  c.add(1);expect(w.stalled()).toBe(true);
+});
+it('경로 캐시처럼 원래 오래 걸리는 단계는 기다린다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();
+  w.output('[INFO] === Build ===');w.output('[mkxp-z @ ../src/util/debugwriter.h:67] Loading path cache... ');
+  c.add(120000);expect(w.stalled()).toBe(false);c.add(60001);expect(w.stalled()).toBe(true);
+});
+it('그 밖의 단계는 90초까지 기다리고 출력이 오면 다시 센다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();
+  c.add(89000);expect(w.stalled()).toBe(false);w.output('RGSS version 2');c.add(89000);expect(w.stalled()).toBe(false);
+  c.add(1001);expect(w.stalled()).toBe(true);
+});
+it('타이틀 화면 준비 뒤에는 감시하지 않는다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();w.output('[OPFS] Mount OPFS at /nostalgist/persistent');
+  expect(w.output('[web-patch] Screen layout ready: item=640x480 help=112')).toBe('ready');c.add(600000);expect(w.stalled()).toBe(false);
+});
+it('일시정지 동안은 멈춤으로 보지 않고 재개 시점부터 다시 센다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();w.output('[OPFS] Mount OPFS at /nostalgist/persistent');
+  w.pause();c.add(60000);expect(w.stalled()).toBe(false);w.resume();c.add(20000);expect(w.stalled()).toBe(false);c.add(1);expect(w.stalled()).toBe(true);
+});
+it('멈춤은 한 번만 알린다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();w.output('[OPFS] Mount OPFS at /nostalgist/persistent');c.add(30000);
+  expect(w.stalled()).toBe(true);w.stop();expect(w.stalled()).toBe(false);
+});
+it('멈출 때마다 횟수를 세고 다시 연 뒤 한 번만 알려 주며 성공하면 초기화한다',()=>{
+  const s=memory();expect(takeStartRecovered(s)).toBe(0);
+  expect(noteStartStall(s)).toBe(1);expect(s.m.get(START_RECOVERED_KEY)).toBe('1');expect(takeStartRecovered(s)).toBe(1);expect(takeStartRecovered(s)).toBe(0);
+  expect(noteStartStall(s)).toBe(2);expect(takeStartRecovered(s)).toBe(2);
+  clearStartRetry(s);expect(s.m.has(START_RETRY_KEY)).toBe(false);expect(noteStartStall(s)).toBe(1);
+});
+it('다시 연 뒤 안내는 첫 멈춤과 반복 멈춤을 구분한다',()=>{
+  expect(startRecoveredMessage(1)).toContain('「게임 시작」을 다시');
+  expect(startRecoveredMessage(2)).toContain('완전히 닫았다가');expect(startRecoveredMessage(2)).toContain('진단 기록');
+});
+it('게임 프레임 보고가 한 번이라도 오면 실행 중으로 보고 감시를 끈다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();w.output('[OPFS] Mount OPFS at /nostalgist/persistent');
+  expect(w.output('[mkxp-z stdout] [WP_FRAME]\t60\t2000\tScene_Map')).toBe('ready');c.add(3600000);expect(w.stalled()).toBe(false);
+});
+it('시작 뒤 10분이 지나면 어떤 단계든 감시를 끈다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();
+  for(let i=0;i<12;i++){c.add(55000);w.output('긴 시작 단계 '+i);}
+  c.add(95000);expect(w.stalled()).toBe(false);
+});

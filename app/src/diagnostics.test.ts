@@ -38,3 +38,49 @@ it('늦게 실행기 출력이 재개되면 무출력 경고를 해제하되 예
   vi.useFakeTimers();const d=new Diagnostics();d.begin();d.started();vi.advanceTimersByTime(20000);expect(d.notice).toContain('20초');
   d.runner('print','늦은 출력');expect(d.notice).toBe('');d.fail('실제 예외');d.runner('print','후속 출력');expect(d.notice).toContain('실제 예외');
 });
+it('시작 중 저장소를 연 뒤 출력이 끊기면 멈춤을 한 번만 알리고 기록한다',()=>{
+  vi.useFakeTimers();const d=new Diagnostics(),stalls:string[]=[];d.onStall=last=>stalls.push(last);d.begin();d.started();
+  d.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');vi.advanceTimersByTime(25000);
+  expect(stalls).toHaveLength(1);expect(stalls[0]).toContain('Mount OPFS');expect(d.text()).toContain('시작 멈춤');
+  vi.advanceTimersByTime(60000);expect(stalls).toHaveLength(1);
+});
+it('타이틀 준비를 알리고 그 뒤에는 멈춤으로 보지 않는다',()=>{
+  vi.useFakeTimers();const d=new Diagnostics(),events:string[]=[];d.onStall=()=>events.push('stall');d.onReady=()=>events.push('ready');d.begin();d.started();
+  d.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');d.runner('printErr','[libretro INFO] [mkxp-z stdout] [web-patch] Screen layout ready: item=640x480 help=112');
+  vi.advanceTimersByTime(300000);expect(events).toEqual(['ready']);
+});
+it('일시정지 중이거나 실행 오류가 난 뒤에는 멈춤으로 보지 않는다',()=>{
+  vi.useFakeTimers();const d=new Diagnostics(),stalls:string[]=[];d.onStall=last=>stalls.push(last);d.begin();d.started();
+  d.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');d.watch.pause();vi.advanceTimersByTime(60000);expect(stalls).toHaveLength(0);
+  d.watch.resume();d.fail(Error('실제 오류'));vi.advanceTimersByTime(60000);expect(stalls).toHaveLength(0);
+});
+it('루비 문법 경고 줄은 다음 실행용 기록에 남기지 않는다',()=>{
+  vi.useFakeTimers();const store=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>{store.set(k,v);}});
+  try{const d=new Diagnostics();d.runner('printErr',"[libretro WARN] [mkxp-z stderr] 009:Share:532: warning: don't put space before argument parentheses");d.runner('print','중요한 줄');
+  vi.advanceTimersByTime(600);expect(store.get('dbz-diag')).toContain('중요한 줄');expect(store.get('dbz-diag')).not.toContain("don't put space");expect(d.text()).toContain("don't put space");}
+  finally{vi.unstubAllGlobals();}
+});
+it('직전 실행이 타이틀 전에 멈췄으면 마지막 실행기 출력과 경과 시간을 요약한다',()=>{
+  const prev=['[t] [환경] {}','[t] [단계] 실행 환경 확인 중…','[t] [실행기 print] [OPFS] Mount OPFS at /nostalgist/persistent',
+    "[t] [실행기 printErr] [libretro WARN] [mkxp-z stderr] 009:Share:532: warning: don't put space before argument parentheses",'[t] [상태] 경과 35초 · WASM 메모리 128MB · 마지막 실행기 출력 34초 전'].join('\n');
+  vi.stubGlobal('localStorage',{getItem:()=>prev,setItem(){}});
+  try{const s=new Diagnostics().previousStall();expect(s).toContain('타이틀 전에 멈췄');expect(s).toContain('35초');expect(s).toContain('Mount OPFS');expect(s).not.toContain('warning');}
+  finally{vi.unstubAllGlobals();}
+});
+it('직전 실행이 타이틀까지 갔거나 시작하지 않았으면 요약하지 않는다',()=>{
+  for(const prev of [['[t] [단계] 실행 환경 확인 중…','[t] [실행기 printErr] [web-patch] Screen layout ready: item=640x480 help=112','[t] [상태] 경과 900초'].join('\n'),'[t] [환경] {}','']){
+    vi.stubGlobal('localStorage',{getItem:()=>prev,setItem(){}});
+    try{expect(new Diagnostics().previousStall()).toBeUndefined();}finally{vi.unstubAllGlobals();}
+  }
+});
+it('실행기 파일을 받고 준비하는 동안은 멈춤으로 보지 않는다',()=>{
+  vi.useFakeTimers();const d=new Diagnostics(),stalls:string[]=[];d.onStall=last=>stalls.push(last);d.begin();
+  vi.advanceTimersByTime(300000);expect(stalls).toHaveLength(0);d.started();vi.advanceTimersByTime(95000);expect(stalls).toHaveLength(1);
+});
+it('멈춤 기록은 기다리지 않고 바로 다음 실행용으로 저장한다',()=>{
+  vi.useFakeTimers();const store=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>{store.set(k,v);}});
+  try{const d=new Diagnostics();let saved='';d.onStall=()=>{saved=store.get('dbz-diag')??'';};d.begin();d.started();
+  d.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');vi.advanceTimersByTime(25000);expect(saved).toContain('시작 멈춤');
+  d.log('추가','다시 열기 직전');d.save();expect(store.get('dbz-diag')).toContain('다시 열기 직전');}
+  finally{vi.unstubAllGlobals();}
+});
