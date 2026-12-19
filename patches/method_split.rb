@@ -1,5 +1,5 @@
 # encoding: UTF-8
-# 6만 5천 줄짜리 anime_pattern 하나를 루비가 통째로 번역하는 순간 WASM 메모리가 약 350MB 튄다.
+# 6만 5천 줄짜리 anime_pattern(약 350MB)과 1만 4천 줄짜리 z1field(약 44MB)를 루비가 통째로 번역하는 순간 WASM 메모리가 튄다.
 # 아이폰은 이 크기에서 게임을 강제로 다시 연다. case 분기를 조각 메서드로 나눠 하나씩 번역한다.
 # 원래 줄 번호를 지키고, 조각 번역이 하나라도 실패하면 원래 메서드를 그대로 번역한다.
 module WebMethodSplit
@@ -46,7 +46,9 @@ module WebMethodSplit
     c_m = /^[ \t]*case\b[^\n]*/.match(region) or return [nil, 'case not found']
     case_line = c_m[0]
     return [nil, 'case shape'] unless case_line =~ /\A#{body_indent}case[ \t]+(#{IDENT})[ \t]*\r?\z/ && param_list.include?($1)
-    return [nil, 'prelude locals'] unless (scan_code(region[0...c_m.begin(0)])[0] - param_list).empty?
+    # case 앞에서 만든 지역 변수는 조각 메서드에 인자로 넘긴다(같은 객체·같은 값).
+    carry = (scan_code(region[0...c_m.begin(0)])[0] - param_list).sort
+    args = (param_list + carry).join(', ')
     case_from = c_m.end(0) + 1
     ce_m = /^#{body_indent}end[ \t]*\r?$/.match(region, case_from) or return [nil, 'case end not found']
     case_body = region[case_from...ce_m.begin(0)]
@@ -81,17 +83,18 @@ module WebMethodSplit
     before = []
     chunks = texts.each_with_index.map do |text, k|
       # 원래 메서드에서 앞 분기에 대입된 이름은 뒤 분기 어디서든 지역 변수(분기 시작 때 nil)다. 그대로 미리 선언한다.
-      pre = ((before | out) - param_list).sort
+      pre = ((before | out) - param_list - carry).sort
       before |= scans[k][0]
-      code = "def __wp_split_#{name}_#{k}(#{params})\n" +
+      code = "def __wp_split_#{name}_#{k}(#{args})\n" +
         (pre.empty? ? '' : pre.join(' = ') + ' = nil') + "\n" + case_expr + "\n" + text +
         "else\nreturn WebMethodSplit::MISS\nend\n[WebMethodSplit::FALL#{out.map { |v| ', ' + v }.join}]\nend\n"
       [code.force_encoding(Encoding::UTF_8), file, base + cut_lines[k] - 3]
     end
-    call = params.empty? ? "WebMethodSplit.dispatch(self, :#{name})" : "WebMethodSplit.dispatch(self, :#{name}, #{params})"
+    call = args.empty? ? "WebMethodSplit.dispatch(self, :#{name})" : "WebMethodSplit.dispatch(self, :#{name}, #{args})"
     dispatch = ["#{body_indent}__wp_r = #{call}",
       "#{body_indent}return __wp_r unless WebMethodSplit::MISS.equal?(__wp_r) || (Array === __wp_r && WebMethodSplit::FALL.equal?(__wp_r[0]))"]
-    dispatch << "#{body_indent}#{out.join(', ')}, = WebMethodSplit::MISS.equal?(__wp_r) ? [] : __wp_r[1..-1]" unless out.empty?
+    # 어느 분기도 안 맞으면 원래처럼 변수를 건드리지 않는다(대입문이 있으므로 지역 변수로는 잡힌다).
+    dispatch << "#{body_indent}#{out.join(', ')}, = __wp_r[1..-1] unless WebMethodSplit::MISS.equal?(__wp_r)" unless out.empty?
     # case 줄부터 case 끝 줄까지를 같은 줄 수의 분배 코드로 바꿔 뒤쪽 줄 번호를 그대로 둔다.
     case_start = body_from + c_m.begin(0)
     case_stop = body_from + ce_m.end(0)
@@ -102,7 +105,7 @@ module WebMethodSplit
     source = src[0...case_start] + dispatch.join("\n") + "\n" * (newlines - dispatch.size + 1) +
       src[case_stop...end_insert] + ";WebMethodSplit.define(self, :#{name})" + src[end_insert..-1]
     job = {chunks: chunks, original: src[m.begin(0)...e_m.end(0)].force_encoding(Encoding::UTF_8), file: file,
-      line: src[0, m.begin(0)].count("\n") + 1, out: out,
+      line: src[0, m.begin(0)].count("\n") + 1, out: out, carry: carry,
       names: chunks.size.times.map { |k| :"__wp_split_#{name}_#{k}" }}
     [source.force_encoding(Encoding::UTF_8), job]
   end
@@ -119,7 +122,7 @@ module WebMethodSplit
     entry[3] = source
     PENDING[name.to_sym] = job
     NAMES[name.to_sym] = job[:names]
-    puts "[web-patch] Method split prepared: #{name} chunks=#{job[:chunks].size} out=#{job[:out].join(',')} #{elapsed}ms"
+    puts "[web-patch] Method split prepared: #{name} chunks=#{job[:chunks].size} out=#{job[:out].join(',')} carry=#{job[:carry].join(',')} #{elapsed}ms"
     true
   end
 
@@ -148,10 +151,13 @@ module WebMethodSplit
 end
 
 if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
-  index = $RGSS_SCRIPTS.index { |entry| entry.is_a?(Array) && entry[3].is_a?(String) && entry[3].match?(/^  def anime_pattern n\r?$/) }
-  if index
-    WebMethodSplit.install($RGSS_SCRIPTS[index], index, 'anime_pattern')
-  else
-    puts '[web-patch] Method split skipped: anime_pattern (script not found)'
+  # 메서드 이름 → 정의 줄. 최고 메모리를 실제로 낮추는 것만 고른다(battle_start는 영향 없음 확인).
+  {'anime_pattern' => /^  def anime_pattern n\r?$/, 'z1field' => /^  def z1field event_no\r?$/}.each do |name, pattern|
+    index = $RGSS_SCRIPTS.index { |entry| entry.is_a?(Array) && entry[3].is_a?(String) && entry[3].match?(pattern) }
+    if index
+      WebMethodSplit.install($RGSS_SCRIPTS[index], index, name)
+    else
+      puts "[web-patch] Method split skipped: #{name} (script not found)"
+    end
   end
 end

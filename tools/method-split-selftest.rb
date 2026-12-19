@@ -7,6 +7,7 @@ class MS_CLASS
   def initialize; @log = []; end
   def pat n
     @log << :pre
+    base = n * 2
     case n
     when 0
       return :zero
@@ -38,9 +39,14 @@ class MS_CLASS
       return
     when 13
       raise ArgumentError, 'boom'
+    when 14
+      ray_x = base + 1
+    when 15
+      base = 7
+      ray_y = base
     end
     @log << :after
-    [ray_x, ray_y, @log.dup]
+    [ray_x, ray_y, base, @log.dup]
   end
 end
 RUBY
@@ -80,14 +86,14 @@ RUBY
   def self.run
     eval(SRC.gsub('MS_CLASS', 'MSOrig'), TOPLEVEL_BINDING, 'selftest', 1)
     job = split(SRC.gsub('MS_CLASS', 'MSSplit'), 'pat', 2)
-    bad = (-1..14).map { |n| [n, call(MSOrig.new, :pat, n), call(MSSplit.new, :pat, n)] }.reject { |_, a, b| a == b }
+    bad = (-1..16).map { |n| [n, call(MSOrig.new, :pat, n), call(MSSplit.new, :pat, n)] }.reject { |_, a, b| a == b }
     eval(SRC2.gsub('MS_CLASS2', 'MSOrig2'), TOPLEVEL_BINDING, 'selftest', 1)
     split(SRC2.gsub('MS_CLASS2', 'MSSplit2'), 'pat2', 1)
     bad += (0..4).map { |n| [n, call(MSOrig2.new, :pat2, n), call(MSSplit2.new, :pat2, n)] }.reject { |_, a, b| a == b }
     fallback = !WebMethodSplit::NAMES.key?(:pat2)
     split_used = WebMethodSplit::NAMES.key?(:pat) && MSSplit.method_defined?(:__wp_split_pat_0)
-    if bad.empty? && fallback && split_used && job[:chunks].size >= 5
-      puts "[MS_SELFTEST] PASS cases=21 chunks=#{job[:chunks].size} out=#{job[:out].join(',')} fallback=#{fallback}"
+    if bad.empty? && fallback && split_used && job[:chunks].size >= 5 && job[:carry] == ['base'] && job[:out] == %w[base ray_x ray_y]
+      puts "[MS_SELFTEST] PASS cases=23 chunks=#{job[:chunks].size} out=#{job[:out].join(',')} fallback=#{fallback}"
     else
       puts "[MS_SELFTEST] FAIL bad=#{bad.inspect} fallback=#{fallback} split=#{split_used} chunks=#{job[:chunks].size}"
     end

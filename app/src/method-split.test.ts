@@ -5,6 +5,7 @@ it('거대 메서드 나누기 패치는 다른 원문 패치가 모두 끝난 �
   expect(preloads.at(-1)).toBe('Web/method_split.rb');
   const source=webPatches(false)['Web/method_split.rb'];
   expect(source).toContain('def anime_pattern n');
+  expect(source).toContain('def z1field event_no');
   expect(source).toContain('WebMethodSplit.define(self');
   expect(source).toContain('klass.module_eval(job[:original]');
   // 실제 코어 비교 시험(tools/method-split-*.rb)은 시험 빌드에만 붙인다.

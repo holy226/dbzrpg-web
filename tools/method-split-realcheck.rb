@@ -32,10 +32,10 @@ module MSRealCheck
     end
   end
 
-  def self.prepare_stubs(klass, log)
+  def self.prepare_stubs(klass, name)
     owners = klass.ancestors.take_while { |a| a != Object }
     names = owners.flat_map { |a| a.instance_methods(false) + a.private_instance_methods(false) }.uniq
-    names.reject { |m| m == :anime_pattern || m.to_s.start_with?('__wp_split_') }
+    names.reject { |m| m == name || m.to_s.start_with?('__wp_split_') }
   end
 
   def self.stub_class(base, names)
@@ -87,7 +87,21 @@ module MSRealCheck
     end
   end
 
-  def self.run_one(cls, ivars, nulls, n, frame, log)
+  # 메서드가 바꾸는 전역 변수는 실행마다 처음 값의 새 사본으로 되돌린다(원본 실행이 분할판에 영향 주지 않게).
+  def self.reset_globals(globals)
+    globals.each { |g, dump, ref| eval("#{g} = MSRealCheck.fresh(dump, ref)", binding) }
+  end
+
+  def self.fresh(dump, ref)
+    dump ? Marshal.load(dump) : ref
+  end
+
+  def self.global_state(globals)
+    globals.map { |g, _dump, _ref| v = eval(g); [g, (Marshal.dump(v) rescue value(v))] }
+  end
+
+  def self.run_one(cls, name, ivars, nulls, globals, n, frame, log)
+    reset_globals(globals)
     obj = cls.allocate
     entries = []
     log[0] = entries
@@ -98,7 +112,7 @@ module MSRealCheck
     lines = 0
     trace = TracePoint.new(:line) { (lines += 1) > 300000 and raise Budget }
     result = begin
-      trace.enable { [:ok, value(obj.anime_pattern(n))] }
+      trace.enable { [:ok, value(obj.__send__(name, n))] }
     rescue Budget
       [:budget]
     rescue StandardError, ScriptError => e
@@ -106,16 +120,18 @@ module MSRealCheck
       [:error, e.class.name, loc && loc.lineno, (e.respond_to?(:name) ? e.name : nil)]
     end
     state = (obj.instance_variables - [:@__ms_log]).sort.map { |iv| [iv, value(obj.instance_variable_get(iv))] }
-    [result, entries.map { |x| x.inspect }, state]
+    [result, entries.map { |x| x.inspect }, state, global_state(globals)]
   end
 
-  def self.run(klass, job)
+  def self.run(klass, job, name, frames)
     original = job[:original]
     values = original.scan(/^[ \t]{0,5}when[ \t]+([^#\r\n]+)/).flat_map { |m| m[0].scan(/-?\d+/).map(&:to_i) }.uniq.sort
     values += [-1, 99999]
     ivars = original.scan(/@[a-z_][A-Za-z0-9_]*/).uniq.map(&:to_sym) - [:@battle_anime_frame]
     nulls = original.scan(/(@[a-z_][A-Za-z0-9_]*)(?:\.(?!to_i\b|abs\b|round\b|floor\b|ceil\b|to_f\b)[a-z_]|\[)/).flatten.uniq.map(&:to_sym)
-    names = prepare_stubs(klass, nil)
+    written = original.gsub(/#(?!\{)[^\n]*/, '').scan(/(\$[A-Za-z_][A-Za-z0-9_]*)[ \t]*(?:\[[^\]\n]*\][ \t]*)*(?:[-+*\/|&]|\|\||&&)?=(?![=~>])/).flatten.uniq
+    globals = written.map { |g| v = eval(g); [g, (Marshal.dump(v) rescue nil), v] }
+    names = prepare_stubs(klass, name)
     orig_cls = stub_class(klass, names)
     orig_cls.module_eval(original, job[:file], job[:line])
     split_cls = stub_class(klass, names)
@@ -125,24 +141,24 @@ module MSRealCheck
     stats = Hash.new(0)
     begin
       values.each do |n|
-        [0, 1, 10, 40].each do |frame|
-          a = run_one(orig_cls, ivars, nulls, n, frame, log)
-          b = run_one(split_cls, ivars, nulls, n, frame, log)
+        frames.each do |frame|
+          a = run_one(orig_cls, name, ivars, nulls, globals, n, frame, log)
+          b = run_one(split_cls, name, ivars, nulls, globals, n, frame, log)
           stats[a[0][0]] += 1
-          stats[:after_case] += 1 if a[1].any? { |x| x.include?(':output_battle_anime') }
-          bad << [n, frame, a[0], b[0], a[1].size, b[1].size, (a[1] == b[1]), (a[2] == b[2])] unless a == b
+          bad << [n, frame, a[0], b[0], a[1].size, b[1].size, (a[1] == b[1]), (a[2] == b[2]), (a[3] == b[3])] unless a == b
         end
       end
     ensure
       restore(saved)
+      globals.each { |g, _dump, ref| eval("#{g} = ref", binding) }
     end
     if bad.empty?
-      puts "[MS_REAL] PASS values=#{values.size} runs=#{values.size * 4} #{stats.inspect}"
+      puts "[MS_REAL] PASS #{name} values=#{values.size} runs=#{values.size * frames.size} globals=#{written.join(',')} #{stats.inspect}"
     else
-      puts "[MS_REAL] FAIL #{bad.size} first=#{bad.first(5).inspect[0, 1500]}"
+      puts "[MS_REAL] FAIL #{name} #{bad.size} first=#{bad.first(5).inspect[0, 1500]}"
     end
   rescue Exception => e
-    puts "[MS_REAL] FAIL #{e.class}: #{e.message[0, 300]} #{e.backtrace && e.backtrace.first(4).inspect}"
+    puts "[MS_REAL] FAIL #{name} #{e.class}: #{e.message[0, 300]} #{e.backtrace && e.backtrace.first(4).inspect}"
   end
 end
 
@@ -151,7 +167,7 @@ class << WebMethodSplit
   def define(klass, name)
     job = WebMethodSplit::PENDING[name]
     __ms_real_define(klass, name)
-    $ms_real_job = [klass, job] if job && name == :anime_pattern
+    ($ms_real_jobs ||= []) << [klass, job, name] if job && %i[anime_pattern z1field].include?(name)
   end
 end
 
@@ -159,10 +175,10 @@ end
 class << Graphics
   alias_method :__ms_real_update, :update
   def update(*args)
-    if $ms_real_job
-      klass, job = $ms_real_job
-      $ms_real_job = nil
-      MSRealCheck.run(klass, job)
+    if $ms_real_jobs
+      jobs = $ms_real_jobs
+      $ms_real_jobs = nil
+      jobs.each { |klass, job, name| MSRealCheck.run(klass, job, name, name == :anime_pattern ? [0, 1, 10, 40] : [0]) }
     end
     __ms_real_update(*args)
   end
