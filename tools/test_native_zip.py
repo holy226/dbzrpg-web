@@ -1,12 +1,15 @@
 """합본 빌드 도구 시험. 게임 자료 없이 돈다."""
+import io
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+import zipfile
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_native_zip as native  # noqa: E402
+import serve_native_zip as send  # noqa: E402
 import phase1_build as old  # noqa: E402
 
 
@@ -68,6 +71,34 @@ class NativeZipTest(unittest.TestCase):
         modern, calls = native.ruby_profile(sections)
         self.assertEqual(modern, [])
         self.assertIn('Web_Boot', calls)
+
+    def test_web_backup_saves_land_next_to_ini(self):
+        backup = io.BytesIO()
+        with zipfile.ZipFile(backup, 'w') as archive:
+            folder = 'saves/mkxp-z/mkxp-z/mkxp-z/Saves/DBZRPG-KO-Web-v1-/'
+            for name, body in (('Save1.rvdata', b'one'), ('Save_Auto.rvdata', b'auto'), ('WebSettings.ini', b'[a]'), ('evil.rb', b'x')):
+                archive.writestr(folder + name, body)
+        saves = send.read_saves(backup.getvalue())
+        self.assertEqual(set(saves), {'Save1.rvdata', 'Save_Auto.rvdata', 'WebSettings.ini'})
+        with tempfile.TemporaryDirectory() as folder:
+            base, output = Path(folder) / 'a.zip', Path(folder) / 'out/b.zip'
+            with zipfile.ZipFile(base, 'w') as archive:
+                archive.writestr('DBZ-RPG-KR/Game.ini', b'ini')
+            send.add_saves(base, saves, output)
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(archive.read('DBZ-RPG-KR/Save1.rvdata'), b'one')
+                self.assertEqual(len(archive.namelist()), 4)
+        with self.assertRaises(ValueError):
+            empty = io.BytesIO()
+            zipfile.ZipFile(empty, 'w').close()
+            send.read_saves(empty.getvalue())
+
+    def test_resume_ranges(self):
+        self.assertEqual(send.byte_range('bytes=10-', 100), (10, 99))
+        self.assertEqual(send.byte_range('bytes=0-1', 100), (0, 1))
+        self.assertEqual(send.byte_range('bytes=-5', 100), (95, 99))
+        self.assertEqual(send.byte_range('bytes=200-', 100), (100, 99))
+        self.assertIsNone(send.byte_range(None, 100))
 
 
 if __name__ == '__main__':
