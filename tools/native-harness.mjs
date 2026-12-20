@@ -28,7 +28,7 @@ const result={name,errors:[],missed:[]},t0=Date.now();
 try{
  const page=await(await browser.newContext({viewport:{width:1280,height:960}})).newPage();
  page.on('console',m=>lines.push(`[${Date.now()-t0}] ${m.text()}`));
- page.on('pageerror',e=>{result.errors.push(e.message);lines.push('[pageerror] '+e.message);});
+ page.on('pageerror',e=>{result.errors.push(e.message);lines.push(`[pageerror ${Date.now()-t0}] `+(e.stack??e.message));});
  await page.goto(origin);await page.waitForTimeout(2500);await page.mouse.click(640,480);
  const run=async list=>{for(const s of list){
   if(s.repeat){for(let i=0;i<s.repeat;i++)await run(s.steps);continue;}

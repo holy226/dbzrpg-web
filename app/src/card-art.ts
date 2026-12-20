@@ -59,6 +59,8 @@ export function scale2x(p:Uint32Array,w:number,h:number):Uint32Array{
 //   바깥 테두리 x·y<8, 주황 선 x·y=12~16, 가운데 유파 칸 y>=60. 방어 칸은 이것을 180도 돌린 것이다.
 // 볼은 바깥 테두리를, 글자는 외곽선까지 볼·주황 선·유파 칸을 건드리지 않아야 한다.
 export const SIDE_LINE=1.8;
+// 공격 볼의 별과 볼 안 Z가 함께 쓰는 색.
+export const STAR_COLOR='#a91913';
 export function cardFaceLayout(attack:boolean){
   const r=17,y=34,w=16.4,ball={x:8+r,y,r},side={x:64-SIDE_LINE-w/2,y,w,h:22,zh:18};
   return attack?{ball,side}:{ball:{...ball,x:64-ball.x,y:64-y},side:{...side,x:64-side.x,y:64-y}};
@@ -115,13 +117,13 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     if(outline){const t=c.getTransform();c.lineWidth=2*SIDE_LINE/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.strokeText(label,tx,ty);}
     c.fillStyle=gradient(-th/2,th,a,b);c.fillText(label,tx,ty);c.restore();
   };
-  // 매끈한 윤곽선을 안티에일리어싱으로 채운다. 볼 안은 검정 정사각, 볼 옆(side)은 숫자와 같은 색·외곽선이다.
+  // 매끈한 윤곽선을 안티에일리어싱으로 채운다. 볼 안은 별색 정사각, 볼 옆(side)은 숫자와 같은 색·외곽선이다.
   const logo=(x:number,y:number,w:number,h=w,side=false)=>{
     c.beginPath();
     for(const {points}of zLogoPolygons())points.forEach(([px,py],n)=>n?c.lineTo(x+(px/16-.5)*w,y+(py/16-.5)*h):c.moveTo(x+(px/16-.5)*w,y+(py/16-.5)*h));
     c.closePath();
     if(side){const t=c.getTransform();c.lineWidth=2*SIDE_LINE/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.stroke();}
-    c.fillStyle=side?gradient(y-h/2,h,SIDE.light,SIDE.dark):'#000000';c.fill();
+    c.fillStyle=side?gradient(y-h/2,h,SIDE.light,SIDE.dark):STAR_COLOR;c.fill();
   };
   const visited=new Set<string>();
   for(let skin=1;skin<=8;skin++)for(const attack of [true,false])for(const [i,r]of cardRegions(skin,attack).entries()){
@@ -140,7 +142,7 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
       if(i===7)logo(cx,cy,26);
       else for(const [dx,dy]of stars[i]){
         const radius=(i===0?14:i<3?8:i===3?7.5:6)*.74;
-        c.beginPath();for(let p=0;p<10;p++){const angle=(p*36-90)*Math.PI/180,rr=radius*(p%2?.48:1),x=cx+dx*.74+Math.cos(angle)*rr,y=cy+dy*.74+Math.sin(angle)*rr;p?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.fillStyle='#a91913';c.fill();
+        c.beginPath();for(let p=0;p<10;p++){const angle=(p*36-90)*Math.PI/180,rr=radius*(p%2?.48:1),x=cx+dx*.74+Math.cos(angle)*rr,y=cy+dy*.74+Math.sin(angle)*rr;p?c.lineTo(x,y):c.moveTo(x,y);}c.closePath();c.fillStyle=STAR_COLOR;c.fill();
       }
     }else{
       c.strokeStyle='#fff5cd';c.lineWidth=1.8;c.beginPath();c.arc(cx,cy,rad-4,Math.PI*1.12,Math.PI*1.48);c.stroke();
