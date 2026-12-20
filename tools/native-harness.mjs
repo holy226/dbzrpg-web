@@ -1,0 +1,50 @@
+// 합본 ZIP을 PC의 mkxp-z 코어(WASM)에서 실행해 화면과 로그를 남긴다. 게임 자료는 local 밖으로 나가지 않는다.
+// 사용: node tools/native-harness.mjs <이름> <단계.json> [--probe 파일.rb]
+//   단계: {"wait":ms} {"key":"z","hold":ms} {"shot":"이름"} {"click":1} {"eval":"식"} {"until":"로그 문구","max":ms} {"repeat":n,"steps":[...]}
+import {createRequire} from 'node:module';
+import {createServer} from 'node:http';
+import {execFileSync} from 'node:child_process';
+import {createReadStream,existsSync,mkdirSync,readFileSync,statSync,writeFileSync} from 'node:fs';
+import {extname,join,resolve} from 'node:path';
+const {chromium}=createRequire(resolve('../rpg-web/package.json'))('playwright-core');
+const [name='run',stepFile]=process.argv.slice(2),probe=process.argv.includes('--probe')?process.argv[process.argv.indexOf('--probe')+1]:'';
+const out=resolve('local/native/runs',name),runner=resolve('../rpg-web/local/runner/aeth'),bundle=resolve('local/native/test',name+'.mkxpz');
+mkdirSync(out,{recursive:true});mkdirSync(resolve('local/native/test'),{recursive:true});
+execFileSync('python',['tools/native_test_bundle.py','local/native/DBZ-RPG-KR.zip',bundle,...(probe?[probe]:[])],{stdio:'inherit'});
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm'};
+const server=createServer((request,response)=>{
+ const path=decodeURIComponent(new URL(request.url,'http://x').pathname),file=path.endsWith('.mkxpz')?bundle:join(runner,path==='/'?'index.html':path);
+ if(!resolve(file).startsWith(runner)&&file!==bundle||!existsSync(file)||statSync(file).isDirectory()){response.writeHead(404).end();return;}
+ const size=statSync(file).size,headers={'Content-Type':types[extname(file)]??'application/octet-stream','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Accept-Ranges':'bytes'};
+ const range=/bytes=(\d+)-(\d*)/.exec(request.headers.range??'');
+ if(range){const start=+range[1],end=range[2]?+range[2]:size-1;response.writeHead(206,{...headers,'Content-Range':`bytes ${start}-${end}/${size}`,'Content-Length':end-start+1});createReadStream(file,{start,end}).pipe(response);}
+ else{response.writeHead(200,{...headers,'Content-Length':size});if(request.method==='HEAD')response.end();else createReadStream(file).pipe(response);}
+});
+await new Promise(done=>server.listen(0,'127.0.0.1',done));
+const origin='http://127.0.0.1:'+server.address().port+'/',lines=[];
+const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,
+ args:['--mute-audio','--autoplay-policy=no-user-gesture-required','--use-angle=d3d11','--enable-gpu']});
+const result={name,errors:[],missed:[]},t0=Date.now();
+try{
+ const page=await(await browser.newContext({viewport:{width:1280,height:960}})).newPage();
+ page.on('console',m=>lines.push(`[${Date.now()-t0}] ${m.text()}`));
+ page.on('pageerror',e=>{result.errors.push(e.message);lines.push('[pageerror] '+e.message);});
+ await page.goto(origin);await page.waitForTimeout(2500);await page.mouse.click(640,480);
+ const run=async list=>{for(const s of list){
+  if(s.repeat){for(let i=0;i<s.repeat;i++)await run(s.steps);continue;}
+  if(s.until){const from=Date.now();while(!lines.some(l=>l.includes(s.until))&&Date.now()-from<(s.max??120000))await page.waitForTimeout(250);if(!lines.some(l=>l.includes(s.until)))result.missed.push(s.until);}
+  if(s.wait)await page.waitForTimeout(s.wait);
+  if(s.key){await page.keyboard.down(s.key);await page.waitForTimeout(s.hold??110);await page.keyboard.up(s.key);}
+  if(s.eval)lines.push(`[eval ${Date.now()-t0}] `+JSON.stringify(await page.evaluate(s.eval)));
+  if(s.click)await page.mouse.click(640,480);
+  if(s.shot)await page.screenshot({path:join(out,s.shot+'.png')});
+ }};
+ await run(JSON.parse(readFileSync(stepFile,'utf8')));
+}catch(error){result.errors.push(error.stack);}
+finally{
+ writeFileSync(join(out,'console.txt'),lines.join('\n'));
+ result.seconds=Math.round((Date.now()-t0)/1000);
+ writeFileSync(join(out,'result.json'),JSON.stringify(result,null,1));
+ console.log(JSON.stringify(result));
+ await browser.close();server.close();server.closeAllConnections();
+}

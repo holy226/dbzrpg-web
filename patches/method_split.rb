@@ -119,6 +119,8 @@ module WebMethodSplit
       puts "[web-patch] Method split skipped: #{name} (#{job})"
       return false
     end
+    job[:entry] = entry
+    job[:whole] = entry[3]
     entry[3] = source
     PENDING[name.to_sym] = job
     NAMES[name.to_sym] = job[:names]
@@ -137,6 +139,8 @@ module WebMethodSplit
     rescue ScriptError, StandardError => e
       puts "[web-patch] Method split fallback: #{name} #{e.class}: #{e.message.to_s[0, 160]}"
       NAMES.delete(name)
+      # 앱에서 타이틀로 돌아가면 이 칸을 다시 읽는다. 그때도 원래 메서드가 되도록 본문을 되돌린다.
+      job[:entry][3] = job[:whole]
       klass.module_eval(job[:original], job[:file], job[:line])
     end
   end

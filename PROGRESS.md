@@ -409,3 +409,11 @@
 - 증거: local/feedback/qa14/{after,skill}/result.json·console-live.txt·PNG, verification.json, contact-sheet.jpg. 신호 재요청 시 writeFile이 [0,1]로 추가되던 현상을 위치0 write로 수정하고 반복 복귀를 검증했다. 독립 검토의 OP 플래그 지적 반영. 장면 구성은 로컬 계측이며 초기 전투 이벤트38/205를 생략했다. 아이폰/실물8BitDo 및 전체 이벤트·필살기는 미시험.
 - 앱30파일205시험, npx tsc --noEmit -p ., build 모두 종료코드0. REPORT-qa14.md 한국어 작성. 게임 자산 추적0/local ignore 확인, push·배포 없이 QA14에서 멈춘다.
 - git add 실제 시도는 공통 Git 메타데이터 index.lock 권한 거부로128 실패했다. commit --only도 신규 파일이 미등록 상태라 pathspec 오류로1 실패했다. 커밋 미생성, 지휘자 커밋 필요. 증거: local/feedback/qa14/git-add.txt·git-commit.txt·git-exits.txt.
+
+## 아이폰 앱용 합본 (native-5)
+
+- `python tools/build_native_zip.py --version native-N` → `local/native/DBZ-RPG-KR.zip`(약 414MB). 원본 ZIP과 한글판을 합치고 `patches/native_boot.rb`를 맨 앞 스크립트로 넣는다. 만든 뒤 전체를 다시 읽어 대조한다.
+- 시험: `python tools/test_native_zip.py`, `python tools/native_asset_audit.py`, `node tools/native-harness.mjs <이름> <단계.json> [--probe 파일.rb]`.
+- 확인함(PC의 mkxp-z WASM 코어, 루비 3.3.10): 패치 17개 적용, 이어하기, 필드, 전투, 공격 연출, 상태창, 저장 후 재독, 새 게임, 여덟 상황 중 여섯(전투·연출·상태창·대사·버튼 대기·오프닝)에서 F7 타이틀 복귀 뒤 이어하기.
+- 원본에도 없는 그림 10개를 부르는 곳은 `patches/native_asset_guard.rb`가 비슷한 그림이나 빈 그림으로 대신한다.
+- 미확인: 실제 아이폰 앱(루비 3.1 또는 1.8)에서의 실행. 앱에서 처음 실행하면 게임 폴더에 `patch-log.txt`가 생기며 적용 단계가 적힌다.
