@@ -56,6 +56,7 @@ it('볼은 바깥 테두리를, 옆 숫자는 외곽선까지 볼·주황 선·�
     expect(bx-ball.r).toBeGreaterThanOrEqual(8);expect(by-ball.r).toBeGreaterThanOrEqual(8);
     expect(sx-halfW-(bx+ball.r)).toBeGreaterThanOrEqual(1.9);expect(sx+halfW).toBeLessThanOrEqual(64);
     expect(sy-halfH).toBeGreaterThanOrEqual(18);expect(sy+halfH).toBeLessThanOrEqual(58);
-    expect(side.zh/side.w).toBeLessThanOrEqual(1.25);
+    // 숫자와 Z가 길쭉해지지 않게 상자 비율을 묶는다.
+    expect(side.zh/side.w).toBeLessThanOrEqual(1.15);expect(side.h/side.w).toBeLessThanOrEqual(1.4);
   }
 });

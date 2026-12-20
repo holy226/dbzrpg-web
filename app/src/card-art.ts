@@ -60,7 +60,7 @@ export function scale2x(p:Uint32Array,w:number,h:number):Uint32Array{
 // 볼은 바깥 테두리를, 글자는 외곽선까지 볼·주황 선·유파 칸을 건드리지 않아야 한다.
 export const SIDE_LINE=1.8;
 export function cardFaceLayout(attack:boolean){
-  const r=17.5,y=34,w=15.4,ball={x:8+r,y,r},side={x:64-SIDE_LINE-w/2,y,w,h:26,zh:18};
+  const r=17,y=34,w=16.4,ball={x:8+r,y,r},side={x:64-SIDE_LINE-w/2,y,w,h:22,zh:18};
   return attack?{ball,side}:{ball:{...ball,x:64-ball.x,y:64-y},side:{...side,x:64-side.x,y:64-y}};
 }
 const stars=[[[0,0]],[[0,-9],[0,9]],[[0,-10],[-10,7],[10,7]],[[-9,-9],[9,-9],[-9,9],[9,9]],[[0,-13],[-13,0],[0,0],[13,0],[0,13]],[[0,-14],[-13,-4],[13,-4],[0,0],[-8,11],[8,11]],[[0,-14],[-12,-7],[12,-7],[0,0],[-12,7],[12,7],[0,14]]];
@@ -109,8 +109,8 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
   const text=(label:string,x:number,y:number,w:number,h:number,a:string,b:string,outline=false)=>{
     c.save();c.font='bold 40px WebCard';c.textAlign='center';c.textBaseline='alphabetic';
     const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
-    // 볼 옆 숫자(outline)는 높이를 채우고 폭만 좁힌다. 좁은 1은 늘리지 않는다.
-    const scale=Math.min(w/tw,h/th);c.translate(x,y);c.scale(scale,outline?h/th:scale);
+    // 글꼴의 원래 비율을 지킨다. 한쪽만 늘이면 숫자가 길쭉해 보인다.
+    const scale=Math.min(w/tw,h/th);c.translate(x,y);c.scale(scale,scale);
     const tx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,ty=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
     if(outline){const t=c.getTransform();c.lineWidth=2*SIDE_LINE/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.strokeText(label,tx,ty);}
     c.fillStyle=gradient(-th/2,th,a,b);c.fillText(label,tx,ty);c.restore();
@@ -148,7 +148,7 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
       else text('一二三四五六七'[i],cx,cy,26,25,'#000000','#000000');
     }
     c.restore();
-    // Z 윤곽은 상자의 14/16만 채우므로 그만큼 키운다. 숫자 높이까지 늘이면 길쭉해지므로 높이는 따로 둔다.
+    // Z 윤곽은 상자의 14/16만 채우므로 그만큼 키운다. 숫자 높이를 맞추면 길쭉해지므로 높이는 따로 둔다.
     if(i===7)logo(side.x,side.y,side.w*16/14,side.zh*16/14,true);
     else text(r.value,side.x,side.y,side.w,side.h,SIDE.light,SIDE.dark,true);
     c.restore();
