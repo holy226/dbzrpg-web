@@ -420,6 +420,8 @@
   - 원인 1: 앱 엔진(mkxp-z-apple-mobile v39, `filesystem-binding.cpp`의 `_marshalLoad`)은 루비 2.7 이상에서 `Marshal.load`의 콜백 인자를 버린다. 첫 패치 `encoding`의 자체 검사가 실패하고 뒤 패치가 모두 건너뛰어졌다. `_mkxp_load_alias`를 쓰도록 고쳤다.
   - 원인 2: 앱 엔진은 `Hires/` 그림을 원본과의 크기 비율로 겹친다. 시트 아래에 배지 68줄이 더 있어 세로 비율이 2가 아니었다. 시트를 정확히 두 배로 만들고 배지는 `web_status_badge.png`로 나눴다.
   - PC 재현: `node tools/native-harness.mjs <이름> <단계> --before tools/app-engine-marshal.rb`. 수정 전 1/17, 수정 후 17/17 적용.
+- `Data/Scripts.rvdata`를 묶음 밖에도 똑같이 둔다. Empo 0.12.0 이하는 묶음 안의 스크립트를 보지 못해 루비 1.8을 고르기 때문이다.
+- 웹판 실행 확인: `node tools/web-smoke.mjs <이름>`. 빌드한 `app/dist`를 독립 Chrome에서 이전 번들로 시작해 이어하기까지 찍는다.
 - 타이틀 왼쪽 위에 버전을 표시한다. 보정이 빠지면 `화면 보정 1/17 이유`가 붙는다. 같은 내용이 게임 폴더의 `patch-log.txt`에도 남는다.
 - 카드 볼 옆 숫자를 약 1.65배로 키우고 옆 Z를 숫자와 같은 금색·외곽선으로 맞췄다(웹판 공통).
 - 미확인: 고친 판(v1.1.0)의 실제 아이폰 앱 화면.

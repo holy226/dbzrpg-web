@@ -5,6 +5,7 @@
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
+import json
 from pathlib import Path
 import re
 import secrets
@@ -28,14 +29,15 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}a{color:#0b
 .go{display:block;text-align:center;background:#d9480f;color:#fff;text-decoration:none;font-weight:600;padding:15px;border-radius:12px;margin:10px 0}
 .box{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px 16px}input{font-size:16px;max-width:100%%}#s{margin:8px 0 0}
 @media(prefers-color-scheme:dark){body{background:#161617;color:#f2f2f2}.box{background:#242426;border-color:#3a3a3c}a{color:#6cb2ff}.go{color:#fff}}
-</style><h1>드래곤볼Z RPG 한글판</h1><div>앱용 합본 · %(size)dMB</div>
+</style><h1>드래곤볼Z RPG 한글판</h1><div>앱용 합본 <b>%(version)s</b> · %(size)dMB</div>
 <h2>1. 세이브 가져오기 (새로 시작할 거면 건너뛰기)</h2><div class="box">웹판에서 일시정지 → <b>세이브 내보내기</b>로 받은 ZIP을 여기서 고르세요.<br>
 <input type="file" id="f" accept=".zip,application/zip"><p id="s">%(saves)s</p></div>
 <h2>2. 게임 받기</h2><a class="go" href="DBZ-RPG-KR.zip">게임 ZIP 받기</a>
 <div>받은 ZIP은 풀지 말고 그대로 두세요. 파일 앱의 ‘다운로드’에 들어갑니다.</div>
-<h2>3. 앱 설치</h2><div class="box"><a href="https://apps.apple.com/kr/app/id6804504844">XP Pocket</a> (무료, 광고 있음) 먼저 써 보고,
+<h2>3. 앱 설치 (이미 게임이 돌아가는 앱이 있으면 건너뛰기)</h2><div class="box"><a href="https://apps.apple.com/kr/app/id6804504844">XP Pocket</a> (무료, 광고 있음) 먼저 써 보고,
 문제가 있으면 <a href="https://apps.apple.com/kr/app/id6779939767">Runa</a> (4,400원)로 바꾸면 됩니다. 같은 ZIP을 씁니다.</div>
-<h2>4. 앱에서 가져오기</h2><div>앱의 가져오기(Import)에서 <b>DBZ-RPG-KR.zip</b>을 고르면 끝입니다.</div>
+<h2>4. 앱에서 가져오기</h2><div>앱의 가져오기(Import)에서 <b>DBZ-RPG-KR.zip</b>을 고르면 끝입니다.<br>
+첫 화면 왼쪽 위에 <b>%(version)s</b>이 보이면 새 판입니다.</div>
 <script>f.onchange=async()=>{if(!f.files[0])return;s.textContent='넣는 중…';try{const r=await fetch('saves',{method:'POST',body:f.files[0]});s.textContent=await r.text()}catch(e){s.textContent='실패: '+e}}</script></html>'''
 
 
@@ -85,6 +87,13 @@ def saves_text():
     return '넣은 세이브: ' + ', '.join(names)
 
 
+def build_version():
+    try:
+        return 'v' + json.loads(BASE.with_suffix('.json').read_text(encoding='utf-8'))['version']
+    except (OSError, ValueError, KeyError):
+        return ''
+
+
 def byte_range(header, size):
     found = re.match(r'bytes=(\d*)-(\d*)\Z', header or '')
     if not found or not (found[1] or found[2]):
@@ -111,7 +120,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
         if path == '/%s/' % self.token:
-            return self.reply(200, PAGE % {'size': current().stat().st_size // 1000000, 'saves': saves_text()}, 'text/html; charset=utf-8')
+            return self.reply(200, PAGE % {'version': build_version(), 'size': current().stat().st_size // 1000000, 'saves': saves_text()}, 'text/html; charset=utf-8')
         if path != '/%s/DBZ-RPG-KR.zip' % self.token:
             return self.reply(404, '없는 주소입니다.')
         with open(current(), 'rb') as source:

@@ -15,6 +15,20 @@ if set(options) - {'--probe', '--before'}:
     raise SystemExit('모르는 선택: ' + repr(sorted(options)))
 if not output.is_relative_to((native.ROOT / 'local').resolve()):
     raise SystemExit('시험 묶음은 local/ 아래에만 둔다')
+
+
+def changed(body):
+    """선택한 시험 코드를 스크립트 파일에 넣는다. 묶음 안과 바깥 사본에 똑같이 적용한다."""
+    scripts = native.marshal_load(body)
+    if '--before' in options:
+        boot = next(entry for entry in scripts if entry[1] == b'Web_Boot')
+        boot[2] = zlib.compress(Path(options['--before']).read_bytes() + b'\n' + zlib.decompress(boot[2]))
+    if '--probe' in options:
+        main = next(i for i, entry in enumerate(scripts) if entry[1] == b'Main')
+        scripts.insert(main, [0x575009, b'Probe', zlib.compress(Path(options['--probe']).read_bytes())])
+    return native.marshal_dump(scripts)
+
+
 with zipfile.ZipFile(source) as archive, zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_STORED) as target:
     for info in archive.infolist():
         name, body = info.filename[len(native.TOP) + 1:], archive.read(info)
@@ -22,15 +36,10 @@ with zipfile.ZipFile(source) as archive, zipfile.ZipFile(output, 'w', compressio
             continue
         if name == 'Game.rgss2a' and options:
             entries = native.read_archive(body)
-            scripts = native.marshal_load(entries['Data/Scripts.rvdata'])
-            if '--before' in options:
-                boot = next(entry for entry in scripts if entry[1] == b'Web_Boot')
-                boot[2] = zlib.compress(Path(options['--before']).read_bytes() + b'\n' + zlib.decompress(boot[2]))
-            if '--probe' in options:
-                main = next(i for i, entry in enumerate(scripts) if entry[1] == b'Main')
-                scripts.insert(main, [0x575009, b'Probe', zlib.compress(Path(options['--probe']).read_bytes())])
-            entries['Data/Scripts.rvdata'] = native.marshal_dump(scripts)
+            entries['Data/Scripts.rvdata'] = changed(entries['Data/Scripts.rvdata'])
             body = native.write_archive(entries)
+        elif name == 'Data/Scripts.rvdata' and options:
+            body = changed(body)
         target.writestr(zipfile.ZipInfo(name, (2026, 12, 20, 0, 0, 0)), body)
     # 앱에서는 세이브가 Game.ini 옆에 놓인다. 시험용 세이브도 같은 자리에 넣는다.
     for save in sorted((native.ROOT / 'local/native/saves').glob('*')):

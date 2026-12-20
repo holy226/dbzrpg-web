@@ -317,6 +317,8 @@ def build(original_zip, patch_zip, kopatch, card, output, version):
         if unicodedata.normalize('NFC', name) != name:
             raise ValueError('Name is not NFC: ' + name)
     files['Game.rgss2a'] = write_archive(merged)
+    # 구버전 앱은 묶음 안의 스크립트를 보지 못해 루비 1.8을 고른다. 같은 내용을 바깥에도 둔다.
+    files['Data/Scripts.rvdata'] = scripts
     files['Game.ini'] = game_ini()
     files['mkxp.json'] = json.dumps(mkxp_config(), ensure_ascii=False, indent=2).encode('utf-8')
     files['controls.json'] = json.dumps(controls(), ensure_ascii=False, indent=2).encode('utf-8')
@@ -336,6 +338,8 @@ def build(original_zip, patch_zip, kopatch, card, output, version):
         if {i.filename[len(TOP) + 1:] for i in archive.infolist()} != set(files):
             raise ValueError('ZIP entry mismatch')
         again = read_archive(archive.read(TOP + '/Game.rgss2a'))
+        if archive.read(TOP + '/Data/Scripts.rvdata') != again['Data/Scripts.rvdata']:
+            raise ValueError('Loose scripts differ from archive')
         if list(again) != list(merged) or any(again[name] != body for name, body in merged.items()):
             raise ValueError('Archive round trip mismatch')
         changed = [name for name, body in korean.items() if again.get(name) != body]
