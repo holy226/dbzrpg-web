@@ -55,8 +55,13 @@ export function scale2x(p:Uint32Array,w:number,h:number):Uint32Array{
     out[n+w*2]=d===hh&&d!==b&&hh!==f?d:e;out[n+w*2+1]=hh===f&&d!==hh&&b!==f?f:e;
   }return out;
 }
-// 볼 옆 숫자·Z가 들어가는 상자(64칸 좌표, 공격 기준). 방어는 좌우 대칭이다.
-export const SIDE_LABEL={x:51.2,y:34,w:21.6,h:36,zw:23,zh:30};
+// 볼과 옆 글자의 자리(64칸 좌표). 글자 외곽선까지 볼·칸 경계·카드 안쪽 주황 선에 닿지 않아야 한다.
+// 원본 카드의 주황 선은 공격 칸 y=12~16, 방어 칸 y=40~44를 지난다. 방어는 좌우 대칭이다.
+export const SIDE_LINE=1.8;
+export function cardFaceLayout(attack:boolean){
+  const r=20,w=18.4,h=30,x=64-SIDE_LINE-w/2;
+  return attack?{ball:{x:r,y:31,r},side:{x,y:33,w,h}}:{ball:{x:64-r,y:26,r},side:{x:64-x,y:23,w,h}};
+}
 const stars=[[[0,0]],[[0,-9],[0,9]],[[0,-10],[-10,7],[10,7]],[[-9,-9],[9,-9],[-9,9],[9,9]],[[0,-13],[-13,0],[0,0],[13,0],[0,13]],[[0,-14],[-13,-4],[13,-4],[0,0],[-8,11],[8,11]],[[0,-14],[-12,-7],[12,-7],[0,0],[-12,7],[12,7],[0,14]]];
 // 원작 시트는 사용자의 번들에서만 읽는다. 생성 PNG도 사용자 번들에만 저장한다.
 export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise<Blob>{
@@ -98,15 +103,15 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
   }
   const disc=(x:number,y:number,r:number,fill:string|CanvasGradient)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill();};
   const gradient=(y:number,h:number,a:string,b:string)=>{const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
-  // 볼 옆 숫자와 Z의 색·외곽선. 외곽선은 채움에 덮이는 안쪽 절반을 뺀 바깥쪽이 1.8px다.
+  // 볼 옆 숫자와 Z의 색·외곽선. 외곽선은 채움에 덮이는 안쪽 절반을 뺀 바깥쪽이 SIDE_LINE이다.
   const SIDE={light:'#fff5cd',dark:'#e0ae25',line:'#172033'};
   const text=(label:string,x:number,y:number,w:number,h:number,a:string,b:string,outline=false)=>{
     c.save();c.font='bold 40px WebCard';c.textAlign='center';c.textBaseline='alphabetic';
     const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
-    const scale=Math.min(w/tw,h/th);c.translate(x,y);c.scale(scale,scale);
+    // 볼 옆 숫자(outline)는 높이를 채우고 폭만 좁힌다. 좁은 1은 늘리지 않는다.
+    const scale=Math.min(w/tw,h/th);c.translate(x,y);c.scale(scale,outline?h/th:scale);
     const tx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,ty=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
-    // 채움에 덮이는 안쪽 절반을 제외한 바깥쪽 두께가 hires 1.8px가 되게 한다.
-    if(outline){const t=c.getTransform();c.lineWidth=3.6/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.strokeText(label,tx,ty);}
+    if(outline){const t=c.getTransform();c.lineWidth=2*SIDE_LINE/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.strokeText(label,tx,ty);}
     c.fillStyle=gradient(-th/2,th,a,b);c.fillText(label,tx,ty);c.restore();
   };
   // 매끈한 윤곽선을 안티에일리어싱으로 채운다. 볼 안은 검정 정사각, 볼 옆(side)은 숫자와 같은 색·외곽선이다.
@@ -114,7 +119,7 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     c.beginPath();
     for(const {points}of zLogoPolygons())points.forEach(([px,py],n)=>n?c.lineTo(x+(px/16-.5)*w,y+(py/16-.5)*h):c.moveTo(x+(px/16-.5)*w,y+(py/16-.5)*h));
     c.closePath();
-    if(side){const t=c.getTransform();c.lineWidth=3.6/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.stroke();}
+    if(side){const t=c.getTransform();c.lineWidth=2*SIDE_LINE/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.stroke();}
     c.fillStyle=side?gradient(y-h/2,h,SIDE.light,SIDE.dark):'#000000';c.fill();
   };
   const visited=new Set<string>();
@@ -123,7 +128,9 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     c.save();c.translate(r.x*2,r.y*2);c.scale(r.w*2/64,r.h*2/64);
     c.beginPath();c.rect(0,0,64,64);c.clip();c.clearRect(0,0,64,64);
     // 작은 원과 숫자를 한 칸 안에 두어 옆 카드·가운데 유파를 침범하지 않는다.
-    const cx=attack?23:41,cy=31,rad=21;
+    // 볼은 반지름 23(그림자 테 포함) 기준으로 그리고 배치 크기에 맞춰 통째로 줄인다.
+    const {ball,side}=cardFaceLayout(attack),cx=0,cy=0,rad=21;
+    c.save();c.translate(ball.x,ball.y);c.scale(ball.r/23,ball.r/23);
     disc(cx,cy+1,rad+2,'#10243b');disc(cx,cy,rad+1,attack?'#e0ae25':'#805126');
     disc(cx,cy,rad,gradient(cy-rad,rad*2,'#fff17e','#ff791e'));
     c.strokeStyle=attack?'#b74516':'#794119';c.lineWidth=1.5;c.beginPath();c.arc(cx,cy,rad-2,0,Math.PI*2);c.stroke();
@@ -139,9 +146,10 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
       if(i===7)logo(cx,cy,26);
       else text('一二三四五六七'[i],cx,cy,26,25,'#000000','#000000');
     }
-    const sx=attack?SIDE_LABEL.x:64-SIDE_LABEL.x;
-    if(i===7)logo(sx,SIDE_LABEL.y,SIDE_LABEL.zw,SIDE_LABEL.zh,true);
-    else text(r.value,sx,SIDE_LABEL.y,SIDE_LABEL.w,SIDE_LABEL.h,SIDE.light,SIDE.dark,true);
+    c.restore();
+    // Z 윤곽은 상자의 14/16만 채우므로 그만큼 키워 숫자와 같은 크기로 맞춘다.
+    if(i===7)logo(side.x,side.y,side.w*16/14,side.h*16/14,true);
+    else text(r.value,side.x,side.y,side.w,side.h,SIDE.light,SIDE.dark,true);
     c.restore();
   }
   // 캔버스 높이만 바꿔도 브라우저의 작은 그라데이션 래스터가 달라진다.

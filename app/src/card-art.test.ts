@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {cardRegions,scale2x,cardValue,restoreCardFrames,zLogoPolygons,CARD_KANJI,cardKanjiAt,eraseKanjiInk} from './card-art';
+import {cardRegions,scale2x,cardValue,restoreCardFrames,zLogoPolygons,CARD_KANJI,cardKanjiAt,eraseKanjiInk,cardFaceLayout,SIDE_LINE} from './card-art';
 it('Z는 각진 굵은 Z에 명조 꼬리(위 획 왼쪽 아래, 아래 획 오른쪽 위)를 붙인 180도 대칭 윤곽선이다',()=>{
   const z=zLogoPolygons();expect(z).toHaveLength(1);expect(z[0].color).toBe('#000000');
   const P=z[0].points,key=(x:number,y:number)=>`${Math.round(x*10)},${Math.round(y*10)}`,set=new Set(P.map(([x,y])=>key(x,y)));
@@ -47,4 +47,14 @@ it('명조로 다시 쓸 칸의 검은 잉크는 지우고, 바탕이 투명하�
   const ink=0xff000000,paper=0xffa0d8ff;
   expect([...eraseKanjiInk(new Uint32Array([0,ink,0,ink]))]).toEqual([0,0,0,0]);
   expect([...eraseKanjiInk(new Uint32Array([paper,paper,ink]))]).toEqual([paper,paper,paper]);
+});
+it('볼 옆 숫자는 외곽선까지 볼·칸 경계·카드의 주황 선에 닿지 않는다',()=>{
+  for(const attack of [true,false]){
+    const {ball,side}=cardFaceLayout(attack),left=side.x-side.w/2-SIDE_LINE,right=side.x+side.w/2+SIDE_LINE;
+    const top=side.y-side.h/2-SIDE_LINE,bottom=side.y+side.h/2+SIDE_LINE;
+    expect(left).toBeGreaterThanOrEqual(0);expect(right).toBeLessThanOrEqual(64);
+    expect(attack?left-(ball.x+ball.r):ball.x-ball.r-right).toBeGreaterThanOrEqual(1.9);
+    if(attack)expect(top).toBeGreaterThanOrEqual(16);else expect(bottom).toBeLessThanOrEqual(40);
+    expect(ball.y-ball.r).toBeGreaterThanOrEqual(0);expect(ball.y+ball.r).toBeLessThanOrEqual(64);
+  }
 });
