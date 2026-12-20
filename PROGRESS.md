@@ -410,7 +410,7 @@
 - 앱30파일205시험, npx tsc --noEmit -p ., build 모두 종료코드0. REPORT-qa14.md 한국어 작성. 게임 자산 추적0/local ignore 확인, push·배포 없이 QA14에서 멈춘다.
 - git add 실제 시도는 공통 Git 메타데이터 index.lock 권한 거부로128 실패했다. commit --only도 신규 파일이 미등록 상태라 pathspec 오류로1 실패했다. 커밋 미생성, 지휘자 커밋 필요. 증거: local/feedback/qa14/git-add.txt·git-commit.txt·git-exits.txt.
 
-## 아이폰 앱용 합본 (v1.1.1)
+## 아이폰 앱용 합본 (v1.1.2)
 
 - `python tools/build_native_zip.py --version 1.1.N` → `local/native/DBZ-RPG-KR.zip`(약 414MB). 원본 ZIP과 한글판을 합치고 `patches/native_boot.rb`를 맨 앞 스크립트로 넣는다. 만든 뒤 전체를 다시 읽어 대조한다.
 - 시험: `python tools/test_native_zip.py`, `python tools/native_asset_audit.py`, `node tools/native-harness.mjs <이름> <단계.json> [--probe 파일.rb]`.
@@ -423,5 +423,5 @@
 - `Data/Scripts.rvdata`를 묶음 밖에도 똑같이 둔다. Empo 0.12.0 이하는 묶음 안의 스크립트를 보지 못해 루비 1.8을 고르기 때문이다.
 - 웹판 실행 확인: `node tools/web-smoke.mjs <이름>`. 빌드한 `app/dist`를 독립 Chrome에서 이전 번들로 시작해 이어하기까지 찍는다.
 - 타이틀 왼쪽 위에 버전을 표시한다. 보정이 빠지면 `화면 보정 1/17 이유`가 붙는다. 같은 내용이 게임 폴더의 `patch-log.txt`에도 남는다.
-- 카드 볼 옆 숫자를 키우고 옆 Z를 숫자와 같은 금색·외곽선으로 맞췄다(웹판 공통). v1.1.1에서 볼을 조금 줄여 숫자와 겹치지 않게 했다(`cardFaceLayout`).
-- 미확인: 고친 판(v1.1.1)의 실제 아이폰 앱 화면.
+- 카드 볼 옆 숫자를 키우고 옆 Z를 숫자와 같은 금색·외곽선으로 맞췄다(웹판 공통). v1.1.2에서 볼을 바깥 테두리 안으로 넣고 숫자를 볼·주황 선과 떼었으며 Z 길이를 줄였다(`cardFaceLayout`, 선 위치는 게임 화면에서 잰 값).
+- 미확인: 고친 판(v1.1.2)의 실제 아이폰 앱 화면.

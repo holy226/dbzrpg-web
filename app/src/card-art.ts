@@ -55,12 +55,13 @@ export function scale2x(p:Uint32Array,w:number,h:number):Uint32Array{
     out[n+w*2]=d===hh&&d!==b&&hh!==f?d:e;out[n+w*2+1]=hh===f&&d!==hh&&b!==f?f:e;
   }return out;
 }
-// 볼과 옆 글자의 자리(64칸 좌표). 글자 외곽선까지 볼·칸 경계·카드 안쪽 주황 선에 닿지 않아야 한다.
-// 원본 카드의 주황 선은 공격 칸 y=12~16, 방어 칸 y=40~44를 지난다. 방어는 좌우 대칭이다.
+// 볼과 옆 글자의 자리(64칸 좌표). 실제 게임 화면에서 잰 공격 칸 안의 카드 선은 다음과 같다.
+//   바깥 테두리 x·y<8, 주황 선 x·y=12~16, 가운데 유파 칸 y>=60. 방어 칸은 이것을 180도 돌린 것이다.
+// 볼은 바깥 테두리를, 글자는 외곽선까지 볼·주황 선·유파 칸을 건드리지 않아야 한다.
 export const SIDE_LINE=1.8;
 export function cardFaceLayout(attack:boolean){
-  const r=20,w=18.4,h=30,x=64-SIDE_LINE-w/2;
-  return attack?{ball:{x:r,y:31,r},side:{x,y:33,w,h}}:{ball:{x:64-r,y:26,r},side:{x:64-x,y:23,w,h}};
+  const r=17.5,y=34,w=15.4,ball={x:8+r,y,r},side={x:64-SIDE_LINE-w/2,y,w,h:26,zh:18};
+  return attack?{ball,side}:{ball:{...ball,x:64-ball.x,y:64-y},side:{...side,x:64-side.x,y:64-y}};
 }
 const stars=[[[0,0]],[[0,-9],[0,9]],[[0,-10],[-10,7],[10,7]],[[-9,-9],[9,-9],[-9,9],[9,9]],[[0,-13],[-13,0],[0,0],[13,0],[0,13]],[[0,-14],[-13,-4],[13,-4],[0,0],[-8,11],[8,11]],[[0,-14],[-12,-7],[12,-7],[0,0],[-12,7],[12,7],[0,14]]];
 // 원작 시트는 사용자의 번들에서만 읽는다. 생성 PNG도 사용자 번들에만 저장한다.
@@ -147,8 +148,8 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
       else text('一二三四五六七'[i],cx,cy,26,25,'#000000','#000000');
     }
     c.restore();
-    // Z 윤곽은 상자의 14/16만 채우므로 그만큼 키워 숫자와 같은 크기로 맞춘다.
-    if(i===7)logo(side.x,side.y,side.w*16/14,side.h*16/14,true);
+    // Z 윤곽은 상자의 14/16만 채우므로 그만큼 키운다. 숫자 높이까지 늘이면 길쭉해지므로 높이는 따로 둔다.
+    if(i===7)logo(side.x,side.y,side.w*16/14,side.zh*16/14,true);
     else text(r.value,side.x,side.y,side.w,side.h,SIDE.light,SIDE.dark,true);
     c.restore();
   }

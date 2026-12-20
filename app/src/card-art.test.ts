@@ -48,13 +48,14 @@ it('명조로 다시 쓸 칸의 검은 잉크는 지우고, 바탕이 투명하�
   expect([...eraseKanjiInk(new Uint32Array([0,ink,0,ink]))]).toEqual([0,0,0,0]);
   expect([...eraseKanjiInk(new Uint32Array([paper,paper,ink]))]).toEqual([paper,paper,paper]);
 });
-it('볼 옆 숫자는 외곽선까지 볼·칸 경계·카드의 주황 선에 닿지 않는다',()=>{
+it('볼은 바깥 테두리를, 옆 숫자는 외곽선까지 볼·주황 선·유파 칸을 건드리지 않는다',()=>{
+  // 방어 칸은 공격 칸을 180도 돌린 자리이므로 공격 좌표로 되돌려 같은 기준으로 잰다.
   for(const attack of [true,false]){
-    const {ball,side}=cardFaceLayout(attack),left=side.x-side.w/2-SIDE_LINE,right=side.x+side.w/2+SIDE_LINE;
-    const top=side.y-side.h/2-SIDE_LINE,bottom=side.y+side.h/2+SIDE_LINE;
-    expect(left).toBeGreaterThanOrEqual(0);expect(right).toBeLessThanOrEqual(64);
-    expect(attack?left-(ball.x+ball.r):ball.x-ball.r-right).toBeGreaterThanOrEqual(1.9);
-    if(attack)expect(top).toBeGreaterThanOrEqual(16);else expect(bottom).toBeLessThanOrEqual(40);
-    expect(ball.y-ball.r).toBeGreaterThanOrEqual(0);expect(ball.y+ball.r).toBeLessThanOrEqual(64);
+    const {ball,side}=cardFaceLayout(attack),turn=(v:number)=>attack?v:64-v;
+    const bx=turn(ball.x),by=turn(ball.y),sx=turn(side.x),sy=turn(side.y),halfW=side.w/2+SIDE_LINE,halfH=side.h/2+SIDE_LINE;
+    expect(bx-ball.r).toBeGreaterThanOrEqual(8);expect(by-ball.r).toBeGreaterThanOrEqual(8);
+    expect(sx-halfW-(bx+ball.r)).toBeGreaterThanOrEqual(1.9);expect(sx+halfW).toBeLessThanOrEqual(64);
+    expect(sy-halfH).toBeGreaterThanOrEqual(18);expect(sy+halfH).toBeLessThanOrEqual(58);
+    expect(side.zh/side.w).toBeLessThanOrEqual(1.25);
   }
 });
