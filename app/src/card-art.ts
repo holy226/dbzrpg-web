@@ -55,6 +55,8 @@ export function scale2x(p:Uint32Array,w:number,h:number):Uint32Array{
     out[n+w*2]=d===hh&&d!==b&&hh!==f?d:e;out[n+w*2+1]=hh===f&&d!==hh&&b!==f?f:e;
   }return out;
 }
+// 볼 옆 숫자·Z가 들어가는 상자(64칸 좌표, 공격 기준). 방어는 좌우 대칭이다.
+export const SIDE_LABEL={x:51.2,y:34,w:21.6,h:36,zw:23,zh:30};
 const stars=[[[0,0]],[[0,-9],[0,9]],[[0,-10],[-10,7],[10,7]],[[-9,-9],[9,-9],[-9,9],[9,9]],[[0,-13],[-13,0],[0,0],[13,0],[0,13]],[[0,-14],[-13,-4],[13,-4],[0,0],[-8,11],[8,11]],[[0,-14],[-12,-7],[12,-7],[0,0],[-12,7],[12,7],[0,14]]];
 // 원작 시트는 사용자의 번들에서만 읽는다. 생성 PNG도 사용자 번들에만 저장한다.
 export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise<Blob>{
@@ -96,21 +98,24 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
   }
   const disc=(x:number,y:number,r:number,fill:string|CanvasGradient)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=fill;c.fill();};
   const gradient=(y:number,h:number,a:string,b:string)=>{const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,a);g.addColorStop(1,b);return g;};
+  // 볼 옆 숫자와 Z의 색·외곽선. 외곽선은 채움에 덮이는 안쪽 절반을 뺀 바깥쪽이 1.8px다.
+  const SIDE={light:'#fff5cd',dark:'#e0ae25',line:'#172033'};
   const text=(label:string,x:number,y:number,w:number,h:number,a:string,b:string,outline=false)=>{
     c.save();c.font='bold 40px WebCard';c.textAlign='center';c.textBaseline='alphabetic';
     const m=c.measureText(label),tw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,th=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
     const scale=Math.min(w/tw,h/th);c.translate(x,y);c.scale(scale,scale);
     const tx=(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,ty=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
     // 채움에 덮이는 안쪽 절반을 제외한 바깥쪽 두께가 hires 1.8px가 되게 한다.
-    if(outline){const t=c.getTransform();c.lineWidth=3.6/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle='#172033';c.strokeText(label,tx,ty);}
+    if(outline){const t=c.getTransform();c.lineWidth=3.6/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.strokeText(label,tx,ty);}
     c.fillStyle=gradient(-th/2,th,a,b);c.fillText(label,tx,ty);c.restore();
   };
-  // 매끈한 윤곽선을 안티에일리어싱으로 채운다(볼 안 26, 옆 13).
-  const logo=(x:number,y:number,size:number)=>{
-    const k=size/16,x0=x-size/2,y0=y-size/2;
+  // 매끈한 윤곽선을 안티에일리어싱으로 채운다. 볼 안은 검정 정사각, 볼 옆(side)은 숫자와 같은 색·외곽선이다.
+  const logo=(x:number,y:number,w:number,h=w,side=false)=>{
     c.beginPath();
-    for(const {points}of zLogoPolygons())points.forEach(([px,py],n)=>n?c.lineTo(x0+px*k,y0+py*k):c.moveTo(x0+px*k,y0+py*k));
-    c.fillStyle='#000000';c.fill();
+    for(const {points}of zLogoPolygons())points.forEach(([px,py],n)=>n?c.lineTo(x+(px/16-.5)*w,y+(py/16-.5)*h):c.moveTo(x+(px/16-.5)*w,y+(py/16-.5)*h));
+    c.closePath();
+    if(side){const t=c.getTransform();c.lineWidth=3.6/Math.max(Math.hypot(t.a,t.b),Math.hypot(t.c,t.d));c.lineJoin='round';c.strokeStyle=SIDE.line;c.stroke();}
+    c.fillStyle=side?gradient(y-h/2,h,SIDE.light,SIDE.dark):'#000000';c.fill();
   };
   const visited=new Set<string>();
   for(let skin=1;skin<=8;skin++)for(const attack of [true,false])for(const [i,r]of cardRegions(skin,attack).entries()){
@@ -134,8 +139,9 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
       if(i===7)logo(cx,cy,26);
       else text('一二三四五六七'[i],cx,cy,26,25,'#000000','#000000');
     }
-    if(i===7)logo(attack?55:9,34,13);
-    else text(r.value,attack?55:9,34,13,21,'#fff5cd','#e0ae25',true);
+    const sx=attack?SIDE_LABEL.x:64-SIDE_LABEL.x;
+    if(i===7)logo(sx,SIDE_LABEL.y,SIDE_LABEL.zw,SIDE_LABEL.zh,true);
+    else text(r.value,sx,SIDE_LABEL.y,SIDE_LABEL.w,SIDE_LABEL.h,SIDE.light,SIDE.dark,true);
     c.restore();
   }
   // 캔버스 높이만 바꿔도 브라우저의 작은 그라데이션 래스터가 달라진다.

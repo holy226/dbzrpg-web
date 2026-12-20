@@ -3,6 +3,7 @@
 입력은 읽기만 하고 결과는 local/ 아래에만 둔다. 게임 자료는 저장소나 배포에 넣지 않는다.
 """
 import argparse
+import io
 import json
 from pathlib import Path
 import re
@@ -14,6 +15,7 @@ import zipfile
 import zlib
 
 import numpy as np
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from phase1_build import ROOT, REPLACEMENTS, font_substitutions, marshal_dump, marshal_load, safe_name, sha256  # noqa: E402
@@ -23,6 +25,7 @@ TITLE = 'DBZ RPG KR'
 TOP = 'DBZ-RPG-KR'
 CARD_HIGH = 'Hires/Graphics/Pictures/カード関係.png'
 CARD_PATH = 'Graphics/Pictures/カード関係.png'
+BADGE_HIGH = 'Hires/Graphics/Pictures/web_status_badge.png'
 MARK = b'# encoding: UTF-8\n'
 # 웹 전용인 performance(측정 출력)와 title_return(페이지 새로고침)은 넣지 않는다. 순서는 웹판과 같다.
 PATCHES = ['encoding', 'legacy_numeric', 'text_shadow', 'data_cache', 'screen_layout', 'image_text', 'message_spacing',
@@ -222,6 +225,27 @@ def controls():
             button('타이틀', 'F7', 0.05, 0.06, 40, 0.4)]}}}
 
 
+# ---- 카드 ----
+
+def split_card(high, size):
+    """웹판 시트(2w × 2h+68)를 정확히 두 배인 카드 시트와 배지 줄로 나눈다.
+
+    앱 엔진은 Hires 그림을 원본과의 크기 비율로 겹치므로 두 배가 아니면 카드가 세로로 밀린다.
+    """
+    with Image.open(io.BytesIO(high)) as image:
+        image.load()
+        sheet = image.convert('RGBA')
+    width, height = size[0] * 2, size[1] * 2
+    if sheet.size != (width, height + 68):
+        raise ValueError('Card sheet size mismatch')
+    result = []
+    for box in ((0, 0, width, height), (0, height, width, height + 68)):
+        out = io.BytesIO()
+        sheet.crop(box).save(out, 'PNG', optimize=True)
+        result.append(out.getvalue())
+    return result
+
+
 # ---- 조립 ----
 
 def zip_entry(archive, wanted):
@@ -288,9 +312,7 @@ def build(original_zip, patch_zip, kopatch, card, output, version):
     merged['Data/Scripts.rvdata'] = scripts
     high = card.read_bytes()
     size = struct.unpack('>II', merged[CARD_PATH][16:24])
-    if high[:8] != b'\x89PNG\r\n\x1a\n' or struct.unpack('>II', high[16:24]) != (size[0] * 2, size[1] * 2 + 68):
-        raise ValueError('Card sheet size mismatch')
-    merged[CARD_HIGH] = high
+    merged[CARD_HIGH], merged[BADGE_HIGH] = split_card(high, size)
     for name in merged:
         if unicodedata.normalize('NFC', name) != name:
             raise ValueError('Name is not NFC: ' + name)
@@ -336,7 +358,7 @@ def main():
     parser.add_argument('--kopatch', type=Path, default=SOURCE_LOCAL / 'kopatch')
     parser.add_argument('--card', type=Path, default=ROOT / 'local/native/card-high.png')
     parser.add_argument('--output', type=Path, default=ROOT / 'local/native/DBZ-RPG-KR.zip')
-    parser.add_argument('--version', default='native-1')
+    parser.add_argument('--version', default='1.1.0')
     args = parser.parse_args()
     started = time.time()
     result = build(args.original, args.patch, args.kopatch, args.card, args.output, args.version)

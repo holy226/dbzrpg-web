@@ -17,7 +17,15 @@ end
 
 class << Marshal
   unless method_defined?(:web_original_load)
-    alias_method :web_original_load, :load
+    # 아이폰 앱 엔진의 Marshal.load는 두 번째 인자(콜백)를 버리거나 거절한다.
+    # 그때는 엔진이 남겨 둔 루비 원래 함수(_mkxp_load_alias)를 쓴다.
+    called = false
+    begin
+      ::Marshal.load(::Marshal.dump('a'), proc { |value| called = true; value })
+    rescue ArgumentError
+      nil
+    end
+    alias_method :web_original_load, called ? :load : :_mkxp_load_alias
     def load(source, callback = nil)
       web_original_load(source, proc do |value|
         value = WebTextEncoding.normalize(value)

@@ -7,7 +7,12 @@ import zlib
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_native_zip as native  # noqa: E402
 
-source, output = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+source, output, *options = sys.argv[1:]
+source, output = Path(source).resolve(), Path(output).resolve()
+# --probe: Main 앞에 넣는 탐침. --before: 시작 코드 맨 앞에 넣어 앱 엔진의 다른 동작을 흉내 내는 시험 코드.
+options = dict(zip(options[::2], options[1::2]))
+if set(options) - {'--probe', '--before'}:
+    raise SystemExit('모르는 선택: ' + repr(sorted(options)))
 if not output.is_relative_to((native.ROOT / 'local').resolve()):
     raise SystemExit('시험 묶음은 local/ 아래에만 둔다')
 with zipfile.ZipFile(source) as archive, zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_STORED) as target:
@@ -15,11 +20,15 @@ with zipfile.ZipFile(source) as archive, zipfile.ZipFile(output, 'w', compressio
         name, body = info.filename[len(native.TOP) + 1:], archive.read(info)
         if name.endswith('.exe'):
             continue
-        if name == 'Game.rgss2a' and len(sys.argv) > 3:
+        if name == 'Game.rgss2a' and options:
             entries = native.read_archive(body)
             scripts = native.marshal_load(entries['Data/Scripts.rvdata'])
-            main = next(i for i, entry in enumerate(scripts) if entry[1] == b'Main')
-            scripts.insert(main, [0x575009, b'Probe', zlib.compress(Path(sys.argv[3]).read_bytes())])
+            if '--before' in options:
+                boot = next(entry for entry in scripts if entry[1] == b'Web_Boot')
+                boot[2] = zlib.compress(Path(options['--before']).read_bytes() + b'\n' + zlib.decompress(boot[2]))
+            if '--probe' in options:
+                main = next(i for i, entry in enumerate(scripts) if entry[1] == b'Main')
+                scripts.insert(main, [0x575009, b'Probe', zlib.compress(Path(options['--probe']).read_bytes())])
             entries['Data/Scripts.rvdata'] = native.marshal_dump(scripts)
             body = native.write_archive(entries)
         target.writestr(zipfile.ZipInfo(name, (2026, 12, 20, 0, 0, 0)), body)

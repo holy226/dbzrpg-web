@@ -9,10 +9,17 @@ module WebStatusBadge
     return nil unless class_id.is_a?(Integer) && class_id.between?(1,25) && class_id!=7
     class_id<=6 ? class_id-1 : class_id-2
   end
+  # 앱용 합본은 배지만 따로 둔 그림을, 웹판은 카드 시트 맨 아래 줄을 쓴다.
+  # 앱 엔진은 Hires 카드 시트를 직접 겹치므로 그 시트는 원본의 정확히 두 배여야 한다.
+  def self.image
+    return WebCardArt.image unless $web_boot_count
+    @image = Bitmap.new('Hires/Graphics/Pictures/web_status_badge') if !@image || @image.disposed?
+    @image
+  end
   def self.draw(target,class_id,x,y,width=WIDTH,height=HEIGHT)
     index=slot(class_id)
     return false unless index
-    image=WebCardArt.image
+    image=self.image
     target.stretch_blt(Rect.new(x+2,y,width,height),image,
       Rect.new(index*SOURCE_WIDTH,image.height-SOURCE_HEIGHT,SOURCE_WIDTH,SOURCE_HEIGHT))
     true

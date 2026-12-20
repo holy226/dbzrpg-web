@@ -410,10 +410,16 @@
 - 앱30파일205시험, npx tsc --noEmit -p ., build 모두 종료코드0. REPORT-qa14.md 한국어 작성. 게임 자산 추적0/local ignore 확인, push·배포 없이 QA14에서 멈춘다.
 - git add 실제 시도는 공통 Git 메타데이터 index.lock 권한 거부로128 실패했다. commit --only도 신규 파일이 미등록 상태라 pathspec 오류로1 실패했다. 커밋 미생성, 지휘자 커밋 필요. 증거: local/feedback/qa14/git-add.txt·git-commit.txt·git-exits.txt.
 
-## 아이폰 앱용 합본 (native-5)
+## 아이폰 앱용 합본 (v1.1.0)
 
-- `python tools/build_native_zip.py --version native-N` → `local/native/DBZ-RPG-KR.zip`(약 414MB). 원본 ZIP과 한글판을 합치고 `patches/native_boot.rb`를 맨 앞 스크립트로 넣는다. 만든 뒤 전체를 다시 읽어 대조한다.
+- `python tools/build_native_zip.py --version 1.1.N` → `local/native/DBZ-RPG-KR.zip`(약 414MB). 원본 ZIP과 한글판을 합치고 `patches/native_boot.rb`를 맨 앞 스크립트로 넣는다. 만든 뒤 전체를 다시 읽어 대조한다.
 - 시험: `python tools/test_native_zip.py`, `python tools/native_asset_audit.py`, `node tools/native-harness.mjs <이름> <단계.json> [--probe 파일.rb]`.
 - 확인함(PC의 mkxp-z WASM 코어, 루비 3.3.10): 패치 17개 적용, 이어하기, 필드, 전투, 공격 연출, 상태창, 저장 후 재독, 새 게임, 여덟 상황 중 여섯(전투·연출·상태창·대사·버튼 대기·오프닝)에서 F7 타이틀 복귀 뒤 이어하기.
 - 원본에도 없는 그림 10개를 부르는 곳은 `patches/native_asset_guard.rb`가 비슷한 그림이나 빈 그림으로 대신한다.
-- 미확인: 실제 아이폰 앱(루비 3.1 또는 1.8)에서의 실행. 앱에서 처음 실행하면 게임 폴더에 `patch-log.txt`가 생기며 적용 단계가 적힌다.
+- 실기기(사용자 사진, 2026-12-20): 이전 판(native-5)이 앱에서 필드까지 돌아가지만 화면 보정이 꺼지고 카드가 세로로 밀렸다.
+  - 원인 1: 앱 엔진(mkxp-z-apple-mobile v39, `filesystem-binding.cpp`의 `_marshalLoad`)은 루비 2.7 이상에서 `Marshal.load`의 콜백 인자를 버린다. 첫 패치 `encoding`의 자체 검사가 실패하고 뒤 패치가 모두 건너뛰어졌다. `_mkxp_load_alias`를 쓰도록 고쳤다.
+  - 원인 2: 앱 엔진은 `Hires/` 그림을 원본과의 크기 비율로 겹친다. 시트 아래에 배지 68줄이 더 있어 세로 비율이 2가 아니었다. 시트를 정확히 두 배로 만들고 배지는 `web_status_badge.png`로 나눴다.
+  - PC 재현: `node tools/native-harness.mjs <이름> <단계> --before tools/app-engine-marshal.rb`. 수정 전 1/17, 수정 후 17/17 적용.
+- 타이틀 왼쪽 위에 버전을 표시한다. 보정이 빠지면 `화면 보정 1/17 이유`가 붙는다. 같은 내용이 게임 폴더의 `patch-log.txt`에도 남는다.
+- 카드 볼 옆 숫자를 약 1.65배로 키우고 옆 Z를 숫자와 같은 금색·외곽선으로 맞췄다(웹판 공통).
+- 미확인: 고친 판(v1.1.0)의 실제 아이폰 앱 화면.

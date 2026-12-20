@@ -7,6 +7,8 @@ import unittest
 import zipfile
 import zlib
 
+from PIL import Image
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_native_zip as native  # noqa: E402
 import serve_native_zip as send  # noqa: E402
@@ -43,6 +45,18 @@ class NativeZipTest(unittest.TestCase):
                                      {'Graphics/a.PNG': b'jp', 'Graphics/B.png': b'jp', 'Data/y.rvdata': b'jp'})
         self.assertEqual(merged, {'Graphics/A.png': b'ko', 'Graphics/B.png': b'jp'})
         self.assertEqual(added, ['Graphics/B.png'])
+
+    def test_card_sheet_is_exactly_double_and_badges_are_separate(self):
+        # 앱 엔진은 Hires 그림을 크기 비율로 겹친다. 정확히 두 배가 아니면 카드가 세로로 밀린다.
+        sheet = Image.new('RGBA', (20, 12 + 68), (1, 2, 3, 255))
+        sheet.paste((9, 8, 7, 0), (0, 12, 20, 80))
+        raw = io.BytesIO()
+        sheet.save(raw, 'PNG')
+        card, badge = (Image.open(io.BytesIO(data)) for data in native.split_card(raw.getvalue(), (10, 6)))
+        self.assertEqual((card.size, badge.size), ((20, 12), (20, 68)))
+        self.assertEqual(card.tobytes() + badge.tobytes(), sheet.tobytes())
+        with self.assertRaises(ValueError):
+            native.split_card(raw.getvalue(), (10, 7))
 
     def test_every_section_declares_utf8_and_blank_stays_blank(self):
         data, sections = native.native_scripts(fake_scripts(), 'test')

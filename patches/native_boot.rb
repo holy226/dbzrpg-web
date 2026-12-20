@@ -63,8 +63,16 @@ module WebBoot
       own.each_with_index { |entry, index| entry[3] = texts[index] } if texts
     end
 
+    # 타이틀에 보일 한 줄. 화면 보정이 빠졌으면 어디서 멈췄는지 함께 적어 사진만으로 알 수 있게 한다.
+    def summary
+      text = 'v' + VERSION_NAME
+      return text if @done && @total && @done.size == @total
+      text + ' 화면 보정 ' + (@done || []).size.to_s + '/' + @total.to_s + ' ' + (@failed || 'level ' + @level.to_s).to_s[0, 60]
+    end
+
     def apply
       @done = []
+      @total = sources.size
       @level = begin
         level
       rescue ScriptError, StandardError => error
@@ -153,6 +161,44 @@ if $web_boot_count.nil? && Font.exist?(WebBoot::FONT)
     end
   end
   Font.default_name = WebBoot::FONT
+end
+
+# 타이틀 화면 왼쪽 위에 버전을 작게 보여 준다.
+module WebBuildMark
+  def self.refresh
+    scene = $scene
+    unless Object.const_defined?(:Scene_Title) && scene.is_a?(Scene_Title)
+      @sprite.dispose if @sprite && !@sprite.disposed?
+      @sprite = nil
+      return
+    end
+    return if @broken || (@sprite && !@sprite.disposed?)
+    begin
+      bitmap = Bitmap.new(632, 22)
+      bitmap.font.size = 16
+      bitmap.font.bold = false
+      bitmap.font.color = Color.new(0, 0, 0, 255)
+      [[0, 1], [2, 1], [1, 0], [1, 2]].each { |x, y| bitmap.draw_text(x, y, 630, 20, WebBoot.summary) }
+      bitmap.font.color = Color.new(255, 255, 255, 255)
+      bitmap.draw_text(1, 1, 630, 20, WebBoot.summary)
+      @sprite = Sprite.new
+      @sprite.bitmap = bitmap
+      @sprite.x = 8
+      @sprite.y = 4
+      @sprite.z = 9999
+    rescue StandardError
+      @broken = true
+    end
+  end
+end
+if $web_boot_count.nil?
+  class << Graphics
+    alias_method :web_build_mark_update, :update
+    def update
+      WebBuildMark.refresh
+      web_build_mark_update
+    end
+  end
 end
 
 # 화면 버튼 '타이틀'(F7)을 약 1.2초 누르고 있으면 타이틀로 돌아간다. 짧게 스친 것은 무시한다.
