@@ -59,7 +59,7 @@ export function scale2x(p:Uint32Array,w:number,h:number):Uint32Array{
 //   바깥 테두리 x·y<8, 주황 선 x·y=12~16, 가운데 유파 칸 y>=60. 방어 칸은 이것을 180도 돌린 것이다.
 // 볼은 바깥 테두리를, 글자는 외곽선까지 볼·주황 선·유파 칸을 건드리지 않아야 한다.
 export const SIDE_LINE=1.8;
-// 공격 볼의 별과 볼 안 Z가 함께 쓰는 색.
+// 볼 안의 별·한자·Z가 함께 쓰는 색.
 export const STAR_COLOR='#a91913';
 export function cardFaceLayout(attack:boolean){
   const r=17,y=34,w=16.4,ball={x:8+r,y,r},side={x:64-SIDE_LINE-w/2,y,w,h:22,zh:18};
@@ -147,7 +147,7 @@ export async function renderCardSheet(source:Blob,font:Blob,kanji?:Blob):Promise
     }else{
       c.strokeStyle='#fff5cd';c.lineWidth=1.8;c.beginPath();c.arc(cx,cy,rad-4,Math.PI*1.12,Math.PI*1.48);c.stroke();
       if(i===7)logo(cx,cy,26);
-      else text('一二三四五六七'[i],cx,cy,26,25,'#000000','#000000');
+      else text('一二三四五六七'[i],cx,cy,26,25,STAR_COLOR,STAR_COLOR);
     }
     c.restore();
     // Z 윤곽은 상자의 14/16만 채우므로 그만큼 키운다. 숫자 높이를 맞추면 길쭉해지므로 높이는 따로 둔다.
