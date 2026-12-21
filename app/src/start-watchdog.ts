@@ -49,6 +49,13 @@ export function noteStartStall(store:Store):number{
   const count=(Number(store.getItem(START_RETRY_KEY))||0)+1;
   store.setItem(START_RETRY_KEY,String(count));store.setItem(START_RECOVERED_KEY,'1');return count;
 }
+// 엔진 스레드가 죽은 오류에서 사람이 읽을 부분만 남긴다. blob 주소는 길고 매번 달라 쓸모가 없다.
+export function engineErrorText(text:string):string|undefined{
+  const found=text.match(/worker sent an error!\s*(?:\S*?:(\d+):)?\s*([\s\S]*)/);
+  return found?`${found[2].trim()||'내용 없음'}${found[1]?` (${found[1]}번 줄)`:''}`:undefined;
+}
+export const START_ERROR_KEY='dbzrpg-start-error';
+export function takeStartError(store:Pick<Store,'getItem'|'removeItem'>):string{const text=store.getItem(START_ERROR_KEY)??'';store.removeItem(START_ERROR_KEY);return text;}
 export function startStalls(store:Pick<Store,'getItem'>):number{return Number(store.getItem(START_RETRY_KEY))||0;}
 export function clearStartRetry(store:Store){store.removeItem(START_RETRY_KEY);}
 export function takeStartRecovered(store:Store):number{

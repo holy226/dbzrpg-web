@@ -77,6 +77,8 @@ RUBY
   def self.split(src, name, chunk_lines)
     source, job = WebMethodSplit.split_source(src, name, 'selftest', chunk_lines)
     raise "split failed: #{job}" unless source
+    job[:entry] = [0, name, '', src]
+    job[:whole] = src
     WebMethodSplit::PENDING[name.to_sym] = job
     WebMethodSplit::NAMES[name.to_sym] = job[:names]
     eval(source, TOPLEVEL_BINDING, 'selftest', 1)

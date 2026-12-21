@@ -1,5 +1,5 @@
 import {FramePerformance} from './performance';
-import {StartWatchdog} from './start-watchdog';
+import {StartWatchdog,engineErrorText} from './start-watchdog';
 import {PlayWatchdog} from './play-watchdog';
 import {InputWatchdog} from './input-watchdog';
 // 진단은 이 기기 안(메모리·localStorage)에만 보관한다. 게임 파일·비밀번호를 기록하거나 전송하지 않는다.
@@ -15,7 +15,7 @@ function describe(value:unknown):string {
 const RUBY_STYLE_WARNING=/warning: don't put space before argument parentheses$/;
 // 이 오류가 나면 실행기는 되살아나지 않는다.
 const FIRST_FRAME='게임 화면 시작';
-const ENGINE_BROKEN=/memory access out of bounds|RuntimeError|Aborted|unreachable|실행기가 종료|WebGL 컨텍스트를 잃/;
+const ENGINE_BROKEN=/memory access out of bounds|out of bounds memory|call stack size|엔진 스레드 오류|RuntimeError|Aborted|unreachable|실행기가 종료|WebGL 컨텍스트를 잃/;
 export class Diagnostics {
   private lines:string[]=[];
   private listeners=new Set<()=>void>();
@@ -24,6 +24,7 @@ export class Diagnostics {
   private ready=false;
   private failed=false;
   performance=new FramePerformance();
+  engineError='';
   notice='';phase='대기 중';
   memory?:()=>number;
   watch=new StartWatchdog();
@@ -74,7 +75,7 @@ export class Diagnostics {
     this.lines=this.lines.slice(-400);this.persist();this.update();
   }
   stage(message:string){this.phase=message;this.log('단계',message);}
-  begin(){this.performance=new FramePerformance();clearTimeout(this.timer);clearInterval(this.beat);this.startedAt=this.lastBeat=Date.now();this.beat=setInterval(()=>this.heartbeat(),5000);this.outputs=0;this.ready=false;this.failed=false;this.notice='';this.watch.stop();this.play.reset();this.input.reset();
+  begin(){this.performance=new FramePerformance();clearTimeout(this.timer);clearInterval(this.beat);this.startedAt=this.lastBeat=Date.now();this.beat=setInterval(()=>this.heartbeat(),5000);this.outputs=0;this.engineError='';this.ready=false;this.failed=false;this.notice='';this.watch.stop();this.play.reset();this.input.reset();
     this.stage('실행 환경 확인 중…');this.timer=setTimeout(()=>{
       if(this.failed)return;
       if(!this.outputs||!this.ready){this.notice=!this.outputs?'20초 동안 실행기 출력이 없습니다. 로딩 또는 워커 초기화가 멈췄을 수 있습니다.':'20초가 지났지만 실행기 준비가 끝나지 않았습니다.';this.log('주의',this.notice);}
@@ -89,6 +90,8 @@ export class Diagnostics {
     if(this.play.output(text)==='thawed'){this.log('플레이 멈춤','게임 화면 갱신이 돌아왔습니다.');this.onThaw?.();}
     const input=this.input.output(text);
     if(input){this.log('입력 끊김',{recover:'누른 버튼이 게임에 닿지 않아 눌린 상태를 모두 풉니다.',dead:'풀어 준 뒤에도 버튼이 닿지 않습니다.',ok:'버튼이 다시 닿습니다.'}[input]);this.save();this.onInputLost?.(input);}
+    const broken=engineErrorText(text);
+    if(broken!==undefined){this.engineError||=broken;this.log('실행기 '+kind,...values);this.fail('엔진 스레드 오류: '+broken);this.save();return;}
     if(text.includes('[web-engine] WebGL context lost')){this.fail('WebGL 컨텍스트를 잃었습니다. 페이지를 다시 열어 주세요.');this.save();this.onGraphicsLost?.();return;}
     if(this.ready&&!this.failed)this.notice='';
     // 정상 성능 패킷은 내부 표시에만 사용한다. 잘못된 패킷·오류는 보존한다.

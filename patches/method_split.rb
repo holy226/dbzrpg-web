@@ -85,8 +85,9 @@ module WebMethodSplit
       # 원래 메서드에서 앞 분기에 대입된 이름은 뒤 분기 어디서든 지역 변수(분기 시작 때 nil)다. 그대로 미리 선언한다.
       pre = ((before | out) - param_list - carry).sort
       before |= scans[k][0]
+      # a = b = … = nil로 이으면 이름마다 번역이 한 겹씩 깊어져 스택이 좁은 아이폰에서 엔진이 죽는다. 따로 대입한다.
       code = "def __wp_split_#{name}_#{k}(#{args})\n" +
-        (pre.empty? ? '' : pre.join(' = ') + ' = nil') + "\n" + case_expr + "\n" + text +
+        pre.map { |v| v + ' = nil' }.join('; ') + "\n" + case_expr + "\n" + text +
         "else\nreturn WebMethodSplit::MISS\nend\n[WebMethodSplit::FALL#{out.map { |v| ', ' + v }.join}]\nend\n"
       [code.force_encoding(Encoding::UTF_8), file, base + cut_lines[k] - 3]
     end

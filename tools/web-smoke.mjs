@@ -1,9 +1,11 @@
 // 빌드한 웹판(app/dist)을 독립 Chrome에서 한 번 실행해 이어하기까지 화면과 로그를 남긴다. 게임 자료는 local 밖으로 나가지 않는다.
 // 사용: node tools/web-smoke.mjs <이름> [버튼 횟수]
 // STALL=once: 첫 시작에서 엔진 스레드를 묶어 멈추게 한 뒤 다시 시작을 확인한다.
+// STALL=crash: 첫 시작만 스택을 40%로 줄여 엔진이 실제 스택 넘침으로 죽게 한다.
 // STALL=twice: 첫 시작은 짝이 안 맞는 엔진(local/native/engine-new)으로 오류를 내고, 다음 시작은 스레드를 묶는다.
 // IMPORT=파일: 첫 화면에서 그 파일 하나를 골라 가져온 뒤 시작한다.
 // MUTED_BOOT=1: 다른 앱이 소리를 쓰는 아이폰처럼 소리 장치가 끝까지 켜지지 않는 상태로 시작한다.
+// STACK=퍼센트: 엔진 스레드의 호출 스택을 그만큼만 남기고 시작한다. 아이폰은 PC보다 한도가 좁다. 첫 화면이나 오류까지만 본다.
 // PLAY=keys: 화면 버튼 전부와, 손 뗀 신호를 놓친 버튼이 닿는지 본다. mailbox: 엔진 우편함 알림을 잃게 한다. nokeys: 키를 모두 버린다.
 // PLAY=pause: 일시정지 20초와 그 뒤 20초 동안 안내가 잘못 뜨지 않는지 본다.
 // PLAY=audio|slow|hang|lost: 필드까지 간 뒤 소리 장치 정지/22초 묶음/계속 묶음/그래픽 끊김을 일으켜 플레이 중 멈춤 안내를 확인한다.
@@ -34,7 +36,14 @@ const server=createServer((request,response)=>{
   // 신호를 받으면 실행기 스레드를 모두 묶는다.
   response.writeHead(200,{'Content-Type':'text/javascript','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}).end("if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){const all=[],get=OffscreenCanvas.prototype.getContext;OffscreenCanvas.prototype.getContext=function(...a){const c=get.apply(this,a);if(c)all.push(c);return c;};new BroadcastChannel('smoke-hang').onmessage=({data})=>{if(data==='lost'){for(const c of all)c.getExtension('WEBGL_lose_context')?.loseContext();return;}Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,"+(play==='slow'?22000:'Infinity')+");};}\n"+readFileSync(file,'utf8'));return;
  }
- if(stall&&visits===(stall==='twice'?4:3)&&/mkxp-z_libretro.*\.js$/.test(file)){
+ const stack=stall==='crash'&&visits===3?40:+process.env.STACK;
+ if(stack&&/mkxp-z_libretro.*\.js$/.test(file)){
+  let text=readFileSync(file,'utf8').replace('.slice(0,1500)','.split("\\n").filter(l=>l.includes("wasm-function")).map(l=>l.replace(/.*function/,"")).reduce((o,l)=>{const p=o.at(-1);p&&p[0]===l?p[1]++:o.push([l,1]);return o;},[]).map(x=>x.join("x")).join(" ").slice(0,9000)');
+  for(const [a,b]of [['try{invokeEntryPoint(msgData.start_routine,msgData.arg)}','try{__burn(()=>invokeEntryPoint(msgData.start_routine,msgData.arg))}'],['try{func();maybeExit()}','try{__burn(func);maybeExit()}']]){if(text.split(a).length!==2)throw Error('시험용 자리를 찾지 못함: '+a);text=text.replace(a,()=>b);}
+  // 매번 남은 깊이를 재고, 정한 비율만 남을 때까지 내려간 자리에서 엔진을 부른다.
+  response.writeHead(200,{'Content-Type':'text/javascript','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}).end(`Error.stackTraceLimit=${+process.env.FRAMES||10};var __down=(n,f)=>n>0?[__down(n-1,f)][0]:f(),__burn=f=>{if(typeof WorkerGlobalScope==='undefined')return f();let lo=0,hi=0;if(!globalThis.__max){const fits=n=>{try{__down(n,()=>0);return true;}catch{return false;}};hi=1000;while(fits(hi))hi*=2;lo=hi/2;while(hi-lo>50){const m=(lo+hi)>>1;fits(m)?lo=m:hi=m;}globalThis.__max=lo;}return __down(Math.floor(globalThis.__max*(1-${stack}/100)),f);};\n`+text);return;
+ }
+ if(stall&&stall!=='crash'&&visits===(stall==='twice'?4:3)&&/mkxp-z_libretro.*\.js$/.test(file)){
   const text=readFileSync(file,'utf8'),hung=text.replace('try{invokeEntryPoint(msgData','try{Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0);invokeEntryPoint(msgData');
   if(hung===text)throw Error('스레드 묶을 자리를 찾지 못함');
   response.writeHead(200,{'Content-Type':'text/javascript','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}).end(hung);return;
@@ -47,7 +56,7 @@ const origin='http://127.0.0.1:'+server.address().port,t0=Date.now(),result={nam
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,
  args:['--mute-audio','--autoplay-policy=no-user-gesture-required','--use-angle=d3d11','--enable-gpu']});
 let log='';
-try{
+const main=async()=>{try{
  const context=await browser.newContext({viewport:{width:1280,height:1050},serviceWorkers:'block'});
  await context.addInitScript(installLoadingMute);
  // 아이폰처럼 사용자 동작 전에는 소리 장치가 다시 켜지지 않게 막을 수 있다.
@@ -77,10 +86,16 @@ try{
  result.ready=Math.round((Date.now()-t0)/1000);
  const read=async()=>log=await page.locator('#diagnostic-log').inputValue();
  await page.click('#start');
+ if(process.env.STACK){
+  for(const from=Date.now();Date.now()-from<45000;await page.waitForTimeout(400)){await read();if(/단계\] 게임 화면 시작|worker sent an error|out of bounds/.test(log))break;}
+  result.started=log.includes('게임 화면 시작');await page.waitForTimeout(500);await read();
+  result.last=log.split('\n').filter(l=>/web-patch\] (Method|Screen)|error stack|sent an error/.test(l)).slice(-5).map(l=>l.slice(26,1500));return;
+ }
  if(stall){
   const from=Date.now();result.steps=[];const mark=s=>result.steps.push(`${Math.round((Date.now()-from)/1000)}초 ${s}`);
   page.on('crash',()=>console.log(`${Math.round((Date.now()-from)/1000)}초 페이지 죽음`));
  const trace=process.env.TRACE&&setInterval(async()=>{console.log(Math.round((Date.now()-from)/1000)+'초 방문'+visits+' '+await Promise.race([page.evaluate(()=>document.querySelector('#status').textContent+' | '+document.querySelector('#diagnostic-log').value.split('\n').slice(-2).join(' / ').slice(0,260)+' | '+JSON.stringify({...sessionStorage})),new Promise(r=>setTimeout(()=>r('무응답'),3000))]).catch(e=>e.message.slice(0,120)));},4000);
+ if(stall==='crash'){await page.setViewportSize({width:390,height:740});await page.locator('#loading-text').filter({hasText:'엔진 오류'}).waitFor({timeout:20000});await page.screenshot({path:join(out,'crash.png')});}
  await page.locator('#restart-overlay').waitFor({state:'visible',timeout:60000});mark('다시 열림, 누르기 안내');
   await page.screenshot({path:join(out,'restart.png')});await page.locator('#restart-overlay').click();mark('화면 누름');
   if(stall==='twice'){await page.waitForFunction(()=>document.querySelector('#diagnostics').open,null,{timeout:100000});mark('두 번째 멈춤, 기록 열림');
@@ -93,7 +108,7 @@ try{
    const text=(await page.locator('#loading-text').textContent());if(seen.at(-1)?.split('…')[0]!==text.split('…')[0]){seen.push(text);await page.screenshot({path:join(out,'loading-'+seen.length+'.png')});}}
   await page.screenshot({path:join(out,'loading-end.png')});await page.setViewportSize({width:1280,height:1050});
  }
- for(const from=Date.now();Date.now()-from<60000&&!result.started;await page.waitForTimeout(500))result.started=(await read()).includes('Screen layout ready');
+ for(const from=Date.now();Date.now()-from<60000&&!result.started;await page.waitForTimeout(500)){result.started=(await read()).includes('Screen layout ready');writeFileSync(join(out,'diagnostic.txt'),log);}
  if(stall){result.retryCount=await page.evaluate(()=>sessionStorage.getItem('dbzrpg-start-retry'));}
  if(process.env.MUTED_BOOT)result.audio=await page.evaluate(()=>__audio.map(c=>c.state));
  await page.waitForTimeout(3500);
@@ -150,4 +165,5 @@ try{
 finally{
  writeFileSync(join(out,'diagnostic.txt'),log);result.seconds=Math.round((Date.now()-t0)/1000);console.log(JSON.stringify(result));
  await browser.close();server.close();
-}
+}};
+await main();

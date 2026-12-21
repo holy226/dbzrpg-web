@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {StartWatchdog,startStalls,loadingText,noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage,START_RETRY_KEY,START_RECOVERED_KEY} from './start-watchdog';
+import {StartWatchdog,startStalls,loadingText,engineErrorText,noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage,START_RETRY_KEY,START_RECOVERED_KEY} from './start-watchdog';
 const memory=()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);},m};};
 const clock=()=>{let t=0;return {now:()=>t,add:(ms:number)=>{t+=ms;}};};
 it('저장소를 연 직후 20초 넘게 출력이 없으면 멈춤으로 본다',()=>{
@@ -63,4 +63,8 @@ it('시작 뒤 10분이 지나면 어떤 단계든 감시를 끈다',()=>{
 });
 it('켜지는 단계를 쉬운 말로 알려 준다',()=>{
   expect(loadingText('')).toBe('엔진 준비 중');expect(loadingText('Loading path cache...')).toContain('목록');expect(loadingText('[web-patch] Image text rendered: 文字')).toContain('글자');expect(loadingText('RGSS version 2')).toBe('게임 준비 중');
+});
+it('엔진 스레드 오류에서 주소를 빼고 내용과 줄 번호만 남긴다',()=>{
+  expect(engineErrorText('worker sent an error! blob:https://a.b/3360-6797:9: RangeError: Maximum call stack size exceeded.')).toBe('RangeError: Maximum call stack size exceeded. (9번 줄)');
+  expect(engineErrorText('worker sent an error! undefined:undefined: undefined')).toContain('undefined');expect(engineErrorText('worker sent an error!')).toBe('내용 없음');expect(engineErrorText('정상 출력')).toBeUndefined();
 });

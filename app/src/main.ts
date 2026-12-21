@@ -12,7 +12,7 @@ import {recordEnvironment} from './capabilities';
 import {setAudioMuted,wakeAudio,onAudioRecovery} from './audio';
 import {createAppUpdater} from './app-update';
 import {finishGameFileWorker} from './game-file-worker';
-import {noteStartStall,startStalls,loadingText,clearStartRetry,takeStartRecovered,startRecoveredMessage} from './start-watchdog';
+import {noteStartStall,startStalls,loadingText,takeStartError,START_ERROR_KEY,clearStartRetry,takeStartRecovered,startRecoveredMessage} from './start-watchdog';
 
 diagnostics.install(window);
 
@@ -82,8 +82,9 @@ let loadingTimer:ReturnType<typeof setInterval>|undefined;
 function showLoading(){
   const tick=()=>{
     const {seconds,last,phase}=diagnostics.loading();
+    if(diagnostics.engineError){$('loading-text').textContent='엔진 오류로 멈췄습니다. 곧 다시 엽니다…';$('loading-detail').textContent=`v${displayVersion.replace(/^v/,'')} · ${diagnostics.engineError.slice(0,300)}`;return;}
     $('loading-text').textContent=`${loadingText(last)}… ${seconds}초`;
-    $('loading-detail').textContent=`v${displayVersion.replace(/^v/,'')} · ${(last||phase).slice(0,90)}`;
+    $('loading-detail').textContent=`v${displayVersion.replace(/^v/,'')} · ${(last||phase).slice(0,200)}`;
     $('loading-log').hidden=seconds<40;
   };
   clearInterval(loadingTimer);loadingTimer=setInterval(tick,1000);tick();$('loading').hidden=false;
@@ -91,7 +92,7 @@ function showLoading(){
 function hideLoading(){clearInterval(loadingTimer);$('loading').hidden=true;}
 $('loading-log').onclick=()=>showDiagnostics(true);
 diagnostics.onStall=()=>{if(running||starting)reopenEngine();};
-function reopenEngine(){const count=noteStartStall(sessionStorage);
+function reopenEngine(){const count=noteStartStall(sessionStorage);if(diagnostics.engineError)sessionStorage.setItem(START_ERROR_KEY,diagnostics.engineError.slice(0,300));
   mux.clear();diagnostics.log('시작 멈춤',`${count}번째 · 실행 환경을 새로 엽니다.`);diagnostics.save();status('게임 엔진이 멈춰 다시 여는 중…');location.reload();}
 // 플레이 중 멈춤: 먼저 소리 장치를 깨워 되살려 보고, 안 되면 다시 열지 묻는다. 갱신이 돌아오면 안내를 닫는다.
 let freezeTimer:ReturnType<typeof setTimeout>|undefined,freezeLasting=false;
@@ -212,9 +213,10 @@ function checkOfflineReady(){
 if(updater)navigator.serviceWorker.addEventListener('controllerchange',checkOfflineReady);
 // 첫 멈춤은 화면 어디든 한 번 눌러 다시 시작한다. 반복되면 시작을 권하지 않고 기록을 연다.
 function showStartRecovered(count:number){
-  status(startRecoveredMessage(count));
+  const cause=takeStartError(sessionStorage),reason=cause?` 오류: ${cause}`:'';
+  status(startRecoveredMessage(count)+reason);
   if(count>1){$<HTMLDetailsElement>('diagnostics').open=true;return;}
-  showRestart();
+  showRestart(reason?'게임이 켜지다 오류가 나서 새로 열었습니다. 저장한 게임은 그대로 있습니다.'+reason:undefined);
 }
 function showRestart(text?:string){
   if(text)$('restart-text').textContent=text;

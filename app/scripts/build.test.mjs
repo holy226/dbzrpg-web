@@ -13,7 +13,7 @@ async function buildFixture({swSuffix='',runner='runner',shadow='ENABLED = false
   const writeFile=async(path,value)=>{data.set(path,value);};
   const build=async value=>{options=value;for(const [key,content]of [...data])if(key.startsWith('public/'))data.set('dist/'+key.slice(7),content);data.set('dist/index.html','<html>built</html>');data.set('dist/assets/main-test123.js','version='+value.define?.['import.meta.env.VITE_APP_BUILD_VERSION']);};
   const code=source.replace(/^import .*;\r?$/gm,'');
-  await new (Object.getPrototypeOf(async function(){}).constructor)('build','readFile','writeFile','readdir','createHash','patchOpfsReadCache','patchCanvasSize','patchContextLost','displayVersion','gitCommitCount','process',code)(build,readFile,writeFile,readdir,createHash,value=>value+'-patched',value=>value+'-canvas',value=>value,displayVersion,()=>commits,{env:{DBZRPG_BUILD_VERSION:override,DBZRPG_DISPLAY_VERSION:label}});
+  await new (Object.getPrototypeOf(async function(){}).constructor)('build','readFile','writeFile','readdir','createHash','patchOpfsReadCache','patchCanvasSize','patchContextLost','patchMailboxGuard','patchErrorStack','displayVersion','gitCommitCount','process',code)(build,readFile,writeFile,readdir,createHash,value=>value+'-patched',value=>value+'-canvas',value=>value,value=>value,value=>value,displayVersion,()=>commits,{env:{DBZRPG_BUILD_VERSION:override,DBZRPG_DISPLAY_VERSION:label}});
   const self={};runInNewContext(data.get('dist/sw.js'),{self});return {version:self.version,builtAt:self.builtAt,files:self.files,options,data};
 }
 it('페이지와 서비스 워커에 같은 판을 주입하고 시험용 판을 지정할 수 있다',async()=>{

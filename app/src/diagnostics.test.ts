@@ -93,3 +93,8 @@ it('멈춤 기록은 기다리지 않고 바로 다음 실행용으로 저장한
   finally{vi.unstubAllGlobals();}
 });
 it('시작 전에는 켜지는 시간을 0초로 보여 준다',()=>{expect(new Diagnostics().loading().seconds).toBe(0);});
+it('엔진 스레드가 죽었다는 출력을 깨진 오류로 보고 10초 안에 다시 열게 한다',()=>{
+  vi.useFakeTimers();const d=new Diagnostics();let stalls=0;d.onStall=()=>{stalls++;};d.begin();d.started();d.runner('print','Loading path cache...');
+  d.runner('printErr','worker sent an error! blob:https://a.b/1:9: RangeError: Maximum call stack size exceeded.');
+  expect(d.engineError).toContain('Maximum call stack');expect(d.notice).toContain('엔진 스레드 오류');vi.advanceTimersByTime(10000);expect(stalls).toBe(1);
+});
