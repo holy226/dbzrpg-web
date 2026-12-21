@@ -16,6 +16,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'local/native/DBZ-RPG-KR.zip'
+OLD = ROOT / 'local/native/DBZ-RPG-KR-114.zip'
 SEND = ROOT / 'local/native/send'
 TOP = 'DBZ-RPG-KR/'
 SAVE = re.compile(r'(?:Save[\w-]*\.rvdata|WebSettings\.ini)\Z', re.I)
@@ -38,6 +39,7 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}a{color:#0b
 문제가 있으면 <a href="https://apps.apple.com/kr/app/id6779939767">Runa</a> (4,400원)로 바꾸면 됩니다. 같은 ZIP을 씁니다.</div>
 <h2>4. 앱에서 가져오기</h2><div>앱의 가져오기(Import)에서 <b>DBZ-RPG-KR.zip</b>을 고르면 끝입니다.<br>
 첫 화면 왼쪽 위에 <b>%(version)s</b>이 보이면 새 판입니다.</div>
+%(old)s
 <script>f.onchange=async()=>{if(!f.files[0])return;s.textContent='넣는 중…';try{const r=await fetch('saves',{method:'POST',body:f.files[0]});s.textContent=await r.text()}catch(e){s.textContent='실패: '+e}}</script></html>'''
 
 
@@ -94,6 +96,13 @@ def build_version():
         return ''
 
 
+def old_text():
+    if not OLD.exists():
+        return ''
+    return ('<h2>새 판이 켜지지 않을 때</h2><div class="box">어제 돌아가던 <b>v1.1.4</b>입니다. 이름이 달라 지금 게임을 덮어쓰지 않습니다.<br>'
+            '<a href="%s">v1.1.4 받기</a></div>' % OLD.name)
+
+
 def byte_range(header, size):
     found = re.match(r'bytes=(\d*)-(\d*)\Z', header or '')
     if not found or not (found[1] or found[2]):
@@ -120,10 +129,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
         if path == '/%s/' % self.token:
-            return self.reply(200, PAGE % {'version': build_version(), 'size': current().stat().st_size // 1000000, 'saves': saves_text()}, 'text/html; charset=utf-8')
-        if path != '/%s/DBZ-RPG-KR.zip' % self.token:
+            return self.reply(200, PAGE % {'version': build_version(), 'size': current().stat().st_size // 1000000, 'saves': saves_text(), 'old': old_text()}, 'text/html; charset=utf-8')
+        files = {'/%s/%s' % (self.token, BASE.name): current(), '/%s/%s' % (self.token, OLD.name): OLD}
+        if path not in files or not files[path].exists():
             return self.reply(404, '없는 주소입니다.')
-        with open(current(), 'rb') as source:
+        with open(files[path], 'rb') as source:
             size = source.seek(0, 2)
             part = byte_range(self.headers.get('Range'), size)
             if part and part[0] >= size:
@@ -137,7 +147,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, stop, size))
             self.send_header('Accept-Ranges', 'bytes')
             self.send_header('Content-Type', 'application/zip')
-            self.send_header('Content-Disposition', 'attachment; filename="DBZ-RPG-KR.zip"')
+            self.send_header('Content-Disposition', 'attachment; filename="%s"' % path.rsplit('/', 1)[-1])
             self.send_header('Content-Length', str(stop - start + 1))
             self.end_headers()
             if self.command == 'HEAD':
