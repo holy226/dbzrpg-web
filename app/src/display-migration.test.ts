@@ -17,7 +17,7 @@ it('기존 게임 본문과 저장 식별자를 보존하고 설정·폰트만 �
   expect(result.name).toBe('new.mkxpz');const after=await ZipReader.open(new Blob(disk.parts));
   for(const name of ['Game.ini','Game.rgss2a','Data/ScriptsWeb.rvdata','Audio/BGM/test.ogg'])expect(await after.read(after.entries.find(e=>e.name===name)!)).toEqual(await before.read(before.entries.find(e=>e.name===name)!));
   const config=JSON.parse(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name==='mkxp.json')!)));
-  expect(config).toMatchObject({enableHires:true,framebufferScalingFactor:2,windowTitle:'DBZRPG-KO-Web-v1',preloadScript:['keep.rb',SHADOW_PATH,'Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb','Web/battle_selection_layout.rb','Web/uniform_text.rb','Web/title_return.rb','Web/method_split.rb'],webTextShadow:false});
+  expect(config).toMatchObject({enableHires:true,framebufferScalingFactor:2,windowTitle:'DBZRPG-KO-Web-v1',preloadScript:['keep.rb',SHADOW_PATH,'Web/data_cache.rb','Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb','Web/battle_selection_layout.rb','Web/uniform_text.rb','Web/option_defaults.rb','Web/title_return.rb','Web/method_split.rb'],webTextShadow:false});
   expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name===SHADOW_PATH)!))).toBe(shadowPatch(false));
   for(const [path,source] of Object.entries(webPatches(false)))expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name===path)!))).toBe(source);
   expect(after.entries.map(e=>e.name)).toContain(FONT_PATH);expect(after.entries.map(e=>e.name)).toContain(FONT_LICENSE_PATH);
@@ -27,7 +27,7 @@ it('이미 적용된 번들은 폰트 요청과 다시 쓰기를 생략한다',a
   await migrateDisplayBundle(record,'high',assets,()=>{});disk.blob=new Blob(disk.parts);disk.commits=0;assets.mockClear();
   expect(await migrateDisplayBundle(record,'high',assets,()=>{})).toBe(record);expect(disk.commits).toBe(0);expect(assets).not.toHaveBeenCalled();
 });
-it.each(['Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb','Web/battle_selection_layout.rb','Web/uniform_text.rb','Web/title_return.rb','Web/method_split.rb'])('같은 프로필이어도 %s 본문이 낡으면 보존하며 교체한다',async path=>{
+it.each(['Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb','Web/battle_selection_layout.rb','Web/uniform_text.rb','Web/option_defaults.rb','Web/title_return.rb','Web/method_split.rb'])('같은 프로필이어도 %s 본문이 낡으면 보존하며 교체한다',async path=>{
  await migrateDisplayBundle(record,'high',assets,()=>{});
  const reader=await ZipReader.open(new Blob(disk.parts)),parts:Uint8Array<ArrayBuffer>[]=[];
  const writer=new StoredZipWriter(async b=>{parts.push(b.slice());});
@@ -38,7 +38,7 @@ it.each(['Web/performance.rb','Web/screen_layout.rb','Web/image_text.rb','Web/me
  expect(await after.read(after.entries.find(e=>e.name==='Game.rgss2a')!)).toEqual(new TextEncoder().encode('game bytes'));
  expect(new TextDecoder().decode(await after.read(after.entries.find(e=>e.name===path)!))).toBe(webPatches(false)[path]);
 });
-it.each(['Hires/Graphics/Pictures/カード関係.png','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb','Web/battle_selection_layout.rb','Web/uniform_text.rb','Web/title_return.rb','Web/method_split.rb'])('같은 프로필에서 %s가 누락되면 한 번만 복원한다',async path=>{
+it.each(['Hires/Graphics/Pictures/カード関係.png','Web/screen_layout.rb','Web/image_text.rb','Web/message_spacing.rb','Web/kanji_text.rb','Web/text_refinements.rb','Web/card_art.rb','Web/text_bounds.rb','Web/text_copy_bounds.rb','Web/battle_number_background.rb','Web/status_badge.rb','Web/message_layout.rb','Web/battle_selection_layout.rb','Web/uniform_text.rb','Web/option_defaults.rb','Web/title_return.rb','Web/method_split.rb'])('같은 프로필에서 %s가 누락되면 한 번만 복원한다',async path=>{
  await migrateDisplayBundle(record,'high',assets,()=>{});
  const source=await ZipReader.open(new Blob(disk.parts)),parts:Uint8Array<ArrayBuffer>[]=[];
  const writer=new StoredZipWriter(async b=>{parts.push(b.slice());});
