@@ -4,6 +4,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { patchOpfsReadCache } from './opfs-read-cache.mjs';
 import { patchCanvasSize } from './canvas-size.mjs';
+import { patchContextLost } from './context-lost.mjs';
 import { displayVersion, gitCommitCount } from './display-version.mjs';
 async function files(dir,prefix=''){
   const out=[];
@@ -30,7 +31,7 @@ await build({base:'./',define:{'import.meta.env.VITE_APP_BUILD_VERSION':JSON.str
 // 읽기 전용 OPFS Blob의 작은 반복 읽기를 8블록으로 재사용한다(보존 버퍼 최대 512KiB).
 // 생성 JS가 바뀌면 묵묵히 잘못 패치하지 않고 빌드를 중단한다.
 const runnerPath='dist/runner/mkxp-z_libretro.js';
-const runnerSource=patchCanvasSize(patchOpfsReadCache(await readFile(runnerPath,'utf8')));
+const runnerSource=patchContextLost(patchCanvasSize(patchOpfsReadCache(await readFile(runnerPath,'utf8'))));
 await writeFile(runnerPath,runnerSource);
 // 구 서비스워커가 제어 중이어도 새 페이지는 자기 판의 실행기를 요청한다.
 await writeFile(`dist/runner/mkxp-z_libretro.${version}.js`,runnerSource);

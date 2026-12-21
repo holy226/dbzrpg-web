@@ -33,3 +33,5 @@ body:not(.playing){padding-top:calc(env(safe-area-inset-top) + 44px)}
 #audio-retry{font-size:12px;min-height:36px;padding:6px 12px;background:#263f54;border-color:#edb65f;box-shadow:0 2px 10px #0008}
 #restart-overlay{position:fixed;inset:0;z-index:5;display:grid;place-content:center;gap:12px;padding:24px;border:0;border-radius:0;background:#000d;color:#fff;text-align:center;font-size:16px}
 #restart-overlay strong{font-size:22px}
+#freeze-overlay{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:20px;background:#000b}
+#freeze-overlay>.card{max-width:480px;margin:0}

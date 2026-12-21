@@ -24,7 +24,6 @@ export class GameRunner {
     if(typeof SharedArrayBuffer==='undefined')throw Error('SharedArrayBuffer가 없어 공유 메모리 실행기를 시작할 수 없습니다.');
     if(!useOpfs)diagnostics.log('메모리 대체',probe.reason,'게임 전체를 메모리로 읽습니다. 아이폰 메모리 부족으로 종료될 수 있습니다.');
     canvas.addEventListener('webglcontextcreationerror',e=>diagnostics.fail('WebGL 생성 실패: '+(e as WebGLContextEvent).statusMessage));
-    canvas.addEventListener('webglcontextlost',()=>diagnostics.fail('WebGL 컨텍스트를 잃었습니다. 페이지를 다시 열어 주세요.'));
     if(useOpfs)for(const p of ['saves/mkxp-z','states/mkxp-z','system/mkxp-z'])await directory(root!,p);
     if(useOpfs&&skipOpening){try{diagnostics.log('타이틀 복귀','오프닝 건너뛰기 표식',await markSkipOpening(root!));}catch(e){diagnostics.log('타이틀 복귀 표식 실패',e);}}
     const base=new URL(import.meta.env.BASE_URL,location.href);
@@ -70,8 +69,8 @@ export class GameRunner {
   }
   async unlockAudio(){if(typeof window!=='undefined')await wakeAudio();}
   // 이 코어의 C 명령 직접 호출은 스레드 경계를 깨므로 JS 메인 루프를 멈춘다.
-  pause(){diagnostics.performance.pause();diagnostics.watch.pause();clearInterval(this.timer);(this.instance?.getEmscripten().Module as any)?.pauseMainLoop?.();}
-  resume(){if(this.restoring)return;diagnostics.performance.resume();diagnostics.watch.resume();(this.instance?.getEmscripten().Module as any)?.resumeMainLoop?.();this.scheduleFlush();void this.unlockAudio();}
+  pause(){diagnostics.performance.pause();diagnostics.watch.pause();diagnostics.play.pause();clearInterval(this.timer);(this.instance?.getEmscripten().Module as any)?.pauseMainLoop?.();}
+  resume(){if(this.restoring)return;diagnostics.performance.resume();diagnostics.watch.resume();diagnostics.play.resume();(this.instance?.getEmscripten().Module as any)?.resumeMainLoop?.();this.scheduleFlush();void this.unlockAudio();}
   private scheduleFlush(){clearInterval(this.timer);if(this.fallback&&!this.restoring)this.timer=setInterval(()=>{void this.flush().catch(e=>console.error('세이브 보관 실패',e));},3000);}
   async prepareRestore(){this.pause();const final=this.flush();this.restoring=true;await final;}
   cancelRestore(){this.restoring=false;}
