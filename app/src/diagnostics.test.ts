@@ -46,7 +46,7 @@ it('시작 중 저장소를 연 뒤 출력이 끊기면 멈춤을 한 번만 알
 });
 it('타이틀 준비를 알리고 그 뒤에는 멈춤으로 보지 않는다',()=>{
   vi.useFakeTimers();const d=new Diagnostics(),events:string[]=[];d.onStall=()=>events.push('stall');d.onReady=()=>events.push('ready');d.begin();d.started();
-  d.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');d.runner('printErr','[libretro INFO] [mkxp-z stdout] [web-patch] Screen layout ready: item=640x480 help=112');
+  d.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');d.runner('printErr','[libretro INFO] [mkxp-z stdout] [WP_RESET]');
   vi.advanceTimersByTime(300000);expect(events).toEqual(['ready']);
 });
 it('일시정지 중에는 멈춤으로 보지 않고 일반 오류가 나도 감시를 이어 간다',()=>{
@@ -76,7 +76,7 @@ it('직전 실행이 타이틀 전에 멈췄으면 마지막 실행기 출력과
   finally{vi.unstubAllGlobals();}
 });
 it('직전 실행이 타이틀까지 갔거나 시작하지 않았으면 요약하지 않는다',()=>{
-  for(const prev of [['[t] [단계] 실행 환경 확인 중…','[t] [실행기 printErr] [web-patch] Screen layout ready: item=640x480 help=112','[t] [상태] 경과 900초'].join('\n'),'[t] [환경] {}','']){
+  for(const prev of [['[t] [단계] 실행 환경 확인 중…','[t] [단계] 게임 화면 시작','[t] [상태] 경과 900초'].join('\n'),'[t] [환경] {}','']){
     vi.stubGlobal('localStorage',{getItem:()=>prev,setItem(){}});
     try{expect(new Diagnostics().previousStall()).toBeUndefined();}finally{vi.unstubAllGlobals();}
   }
@@ -92,3 +92,4 @@ it('멈춤 기록은 기다리지 않고 바로 다음 실행용으로 저장한
   d.log('추가','다시 열기 직전');d.save();expect(store.get('dbz-diag')).toContain('다시 열기 직전');}
   finally{vi.unstubAllGlobals();}
 });
+it('시작 전에는 켜지는 시간을 0초로 보여 준다',()=>{expect(new Diagnostics().loading().seconds).toBe(0);});

@@ -12,7 +12,7 @@ import {recordEnvironment} from './capabilities';
 import {setAudioMuted,wakeAudio,onAudioRecovery} from './audio';
 import {createAppUpdater} from './app-update';
 import {finishGameFileWorker} from './game-file-worker';
-import {noteStartStall,startStalls,clearStartRetry,takeStartRecovered,startRecoveredMessage} from './start-watchdog';
+import {noteStartStall,startStalls,loadingText,clearStartRetry,takeStartRecovered,startRecoveredMessage} from './start-watchdog';
 
 diagnostics.install(window);
 
@@ -29,7 +29,7 @@ $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" 
 <details><summary>원본과 패치 ZIP 두 개로 넣기</summary><form id="zip-form"><label for="original">① 원본 ZIP</label><input id="original" type="file" accept=".zip" required><label for="patch">② 한국어화 패치 ZIP</label><input id="patch" type="file" accept=".zip" required><label for="password">패치 비밀번호</label><input id="password" type="password" autocomplete="off" required><p><small>비밀번호는 변환에만 사용하며 보관하지 않습니다.</small></p><button class="primary" type="submit">게임 묶음 만들기</button></form></details></section>
 <section class="card" id="ready" hidden><h2>플레이할 준비가 됐어요</h2><p id="game-info"></p><button id="start" class="primary" disabled>게임 시작 · 소리 켜기</button><details><summary>게임 파일 다시 넣기</summary><button id="replace">파일 선택 화면 열기</button></details></section>
 <aside id="runner-state" role="status" aria-live="polite"><strong id="runner-phase">대기 중</strong><p id="runner-notice" role="alert" hidden></p></aside>
-<div id="screen"><canvas id="canvas" width="640" height="480" tabindex="0"></canvas></div>
+<div id="screen"><canvas id="canvas" width="640" height="480" tabindex="0"></canvas><div id="loading" role="status" hidden><strong id="loading-text"></strong><small id="loading-detail"></small><button id="loading-log" type="button" hidden>기록 보기</button></div></div>
 <section id="play"><div id="pad">
 <div class="shoulders shoulders-left">${['l','fast'].map(button).join('')}</div><div class="shoulders shoulders-right">${['z','r'].map(button).join('')}</div>
 <div class="dpad" role="group" aria-label="방향 패드 · 미끄러뜨려 방향 전환 · 대각선 지원">${['up','left','down','right'].map(button).join('')}<span class="dpad-center" aria-hidden="true">✦</span></div>
@@ -75,8 +75,21 @@ void recordEnvironment().catch(e=>diagnostics.log('환경 검사 실패',e));
 const runner=new GameRunner(), mux=new InputMux((b,d)=>runner.input(b,d));let busy=false,running=false,starting=false,displayReady=false,titleReturn=takeTitleReturn(sessionStorage);
 const startRecovered=takeStartRecovered(sessionStorage),playReopened=takePlayReopen(sessionStorage);
 // 시작하다 엔진이 출력 없이 멈추면 같은 문서에서 되살리지 않고 실행 환경을 새로 연다.
-diagnostics.onReady=()=>clearStartRetry(sessionStorage);
+diagnostics.onReady=()=>{clearStartRetry(sessionStorage);hideLoading();};
 // 멈춘 코어를 종료하려다 같이 묶일 수 있어 종료 호출 없이 바로 새로 연다. 두 번째부터는 두 배로 기다리고, 또 멈추면 다시 시작하지 않고 기록을 보여 준다.
+// 첫 화면이 나올 때까지 검은 화면 대신 어디까지 왔는지 보여 준다. 사진만 봐도 멈춘 곳을 알 수 있게 마지막 기록도 적는다.
+let loadingTimer:ReturnType<typeof setInterval>|undefined;
+function showLoading(){
+  const tick=()=>{
+    const {seconds,last,phase}=diagnostics.loading();
+    $('loading-text').textContent=`${loadingText(last)}… ${seconds}초`;
+    $('loading-detail').textContent=`v${displayVersion.replace(/^v/,'')} · ${(last||phase).slice(0,90)}`;
+    $('loading-log').hidden=seconds<40;
+  };
+  clearInterval(loadingTimer);loadingTimer=setInterval(tick,1000);tick();$('loading').hidden=false;
+}
+function hideLoading(){clearInterval(loadingTimer);$('loading').hidden=true;}
+$('loading-log').onclick=()=>showDiagnostics(true);
 diagnostics.onStall=()=>{if(running||starting)reopenEngine();};
 function reopenEngine(){const count=noteStartStall(sessionStorage);
   mux.clear();diagnostics.log('시작 멈춤',`${count}번째 · 실행 환경을 새로 엽니다.`);diagnostics.save();status('게임 엔진이 멈춰 다시 여는 중…');location.reload();}
@@ -178,7 +191,7 @@ $('bundle').addEventListener('change',()=>{const bundle=$<HTMLInputElement>('bun
 // iOS에서만 있는 값이다. 브라우저와 홈 화면 앱은 저장 공간이 다르다.
 $('other-browser').hidden=(navigator as Navigator&{standalone?:boolean}).standalone!==false;
 $('replace').onclick=()=>{$('setup').hidden=false;$('ready').hidden=true;};
-$('start').onclick=async()=>{if(running||starting||busy||!displayReady)return;starting=true;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');activeQuality=await readBundleTextQuality(await gameBlob(game));const skipOpening=titleReturn;titleReturn=false;diagnostics.watch.patience=startStalls(sessionStorage)?2:1;await runner.start(game,$<HTMLCanvasElement>('canvas'),activeQuality,skipOpening);running=true;status('');await runner.unlockAudio();}catch(e){running=false;document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);if(runner.engineTouched){reopenEngine();return;}status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}finally{starting=false;}};
+$('start').onclick=async()=>{if(running||starting||busy||!displayReady)return;starting=true;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');activeQuality=await readBundleTextQuality(await gameBlob(game));const skipOpening=titleReturn;titleReturn=false;diagnostics.watch.patience=startStalls(sessionStorage)?2:1;showLoading();await runner.start(game,$<HTMLCanvasElement>('canvas'),activeQuality,skipOpening);running=true;status('');await runner.unlockAudio();}catch(e){hideLoading();running=false;document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);if(runner.engineTouched){reopenEngine();return;}status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}finally{starting=false;}};
 let muted=false;
 $('sound').onclick=()=>{muted=!muted;$('sound').setAttribute('aria-pressed',String(muted));$('sound').setAttribute('aria-label',muted?'소리 켜기':'소리 끄기');$('sound').querySelector('small')!.textContent=muted?'소리 꺼짐':'소리 켜짐';void setAudioMuted(muted).catch(e=>status('소리 전환 실패: '+e.message));};
 $('pause').onclick=()=>{mux.clear();runner.pause();$('overlay').hidden=false;};$('resume').onclick=()=>{$('overlay').hidden=true;runner.resume();};

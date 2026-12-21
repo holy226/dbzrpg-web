@@ -2,10 +2,17 @@
 // PC에서도 드물게 저장소를 연 직후(게임 스크립트 이전) 멈췄고, 페이지를 새로 열면 정상 시작했다.
 export const START_RETRY_KEY='dbzrpg-start-retry';
 export const START_RECOVERED_KEY='dbzrpg-start-recovered';
-// 타이틀 준비 표시나 게임 프레임 보고가 오면 게임이 도는 중이다. 플레이 중 잘못 새로 열면 저장 안 한 진행을 잃는다.
-const READY=/Screen layout ready|\[WP_FRAME\]\t/;
+// 게임 프레임 보고가 오면 게임이 도는 중이다. 'Screen layout ready'는 첫 화면보다 앞서 나와 그 뒤의 검은 화면 멈춤을 놓친다. 플레이 중 잘못 새로 열면 저장 안 한 진행을 잃는다.
+const READY=/\[WP_FRAME\]\t|\[WP_RESET\]/;
 const WATCH_WINDOW=600000;
 type Store=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
+// 켜지는 동안 화면에 보여 줄 쉬운 말.
+export function loadingText(last:string):string{
+  if(!last||/Setting real canvas size|Mount OPFS/.test(last))return '엔진 준비 중';
+  if(/Loading path cache/.test(last))return '게임 파일 목록 읽는 중';
+  if(/Image text rendered|Card|card/.test(last))return '글자와 카드 그림 만드는 중';
+  return '게임 준비 중';
+}
 export function quietLimitMs(last:string):number{
   // 화면 크기 줄은 엔진 스레드가 멈춰 있어도 나온다. 정상은 시작 호출 직후 저장소 연결 줄이 이어진다.
   if(!last||/Setting real canvas size/.test(last))return 30000;

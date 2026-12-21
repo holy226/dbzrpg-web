@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {StartWatchdog,startStalls,noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage,START_RETRY_KEY,START_RECOVERED_KEY} from './start-watchdog';
+import {StartWatchdog,startStalls,loadingText,noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage,START_RETRY_KEY,START_RECOVERED_KEY} from './start-watchdog';
 const memory=()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);},m};};
 const clock=()=>{let t=0;return {now:()=>t,add:(ms:number)=>{t+=ms;}};};
 it('저장소를 연 직후 20초 넘게 출력이 없으면 멈춤으로 본다',()=>{
@@ -17,9 +17,10 @@ it('그 밖의 단계는 90초까지 기다리고 출력이 오면 다시 센다
   w.output('=== Build ===');c.add(89000);expect(w.stalled()).toBe(false);w.output('RGSS version 2');c.add(89000);expect(w.stalled()).toBe(false);
   c.add(1001);expect(w.stalled()).toBe(true);
 });
-it('타이틀 화면 준비 뒤에는 감시하지 않는다',()=>{
+it('화면 배치 준비 뒤에도 첫 화면이 나올 때까지는 감시한다',()=>{
   const c=clock(),w=new StartWatchdog(c.now);w.begin();w.output('[OPFS] Mount OPFS at /nostalgist/persistent');
-  expect(w.output('[web-patch] Screen layout ready: item=640x480 help=112')).toBe('ready');c.add(600000);expect(w.stalled()).toBe(false);
+  expect(w.output('[web-patch] Screen layout ready: item=640x480 help=112')).toBeUndefined();c.add(90001);expect(w.stalled()).toBe(true);
+  expect(w.output('[WP_RESET]')).toBe('ready');c.add(90001);expect(w.stalled()).toBe(false);
 });
 it('일시정지 동안은 멈춤으로 보지 않고 재개 시점부터 다시 센다',()=>{
   const c=clock(),w=new StartWatchdog(c.now);w.begin();w.output('[OPFS] Mount OPFS at /nostalgist/persistent');
@@ -59,4 +60,7 @@ it('시작 뒤 10분이 지나면 어떤 단계든 감시를 끈다',()=>{
   const c=clock(),w=new StartWatchdog(c.now);w.begin();
   for(let i=0;i<12;i++){c.add(55000);w.output('긴 시작 단계 '+i);}
   c.add(95000);expect(w.stalled()).toBe(false);
+});
+it('켜지는 단계를 쉬운 말로 알려 준다',()=>{
+  expect(loadingText('')).toBe('엔진 준비 중');expect(loadingText('Loading path cache...')).toContain('목록');expect(loadingText('[web-patch] Image text rendered: 文字')).toContain('글자');expect(loadingText('RGSS version 2')).toBe('게임 준비 중');
 });

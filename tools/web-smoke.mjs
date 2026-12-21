@@ -3,6 +3,7 @@
 // STALL=once: 첫 시작에서 엔진 스레드를 묶어 멈추게 한 뒤 다시 시작을 확인한다.
 // STALL=twice: 첫 시작은 짝이 안 맞는 엔진(local/native/engine-new)으로 오류를 내고, 다음 시작은 스레드를 묶는다.
 // IMPORT=파일: 첫 화면에서 그 파일 하나를 골라 가져온 뒤 시작한다.
+// MUTED_BOOT=1: 다른 앱이 소리를 쓰는 아이폰처럼 소리 장치가 끝까지 켜지지 않는 상태로 시작한다.
 // PLAY=keys: 화면 버튼 전부와, 손 뗀 신호를 놓친 버튼이 닿는지 본다. mailbox: 엔진 우편함 알림을 잃게 한다. nokeys: 키를 모두 버린다.
 // PLAY=pause: 일시정지 20초와 그 뒤 20초 동안 안내가 잘못 뜨지 않는지 본다.
 // PLAY=audio|slow|hang|lost: 필드까지 간 뒤 소리 장치 정지/22초 묶음/계속 묶음/그래픽 끊김을 일으켜 플레이 중 멈춤 안내를 확인한다.
@@ -50,7 +51,7 @@ try{
  const context=await browser.newContext({viewport:{width:1280,height:1050},serviceWorkers:'block'});
  await context.addInitScript(installLoadingMute);
  // 아이폰처럼 사용자 동작 전에는 소리 장치가 다시 켜지지 않게 막을 수 있다.
- if(play==='audio')await context.addInitScript(()=>{const Native=AudioContext,all=globalThis.__audio=[];globalThis.AudioContext=class extends Native{constructor(...a){super(...a);all.push(this);}resume(){return globalThis.__block?new Promise(()=>{}):super.resume();}};});
+ if(play==='audio'||process.env.MUTED_BOOT)await context.addInitScript(boot=>{globalThis.__block=boot;const Native=AudioContext,all=globalThis.__audio=[];globalThis.AudioContext=class extends Native{constructor(...a){super(...a);all.push(this);if(boot)super.suspend();}resume(){return globalThis.__block?new Promise(()=>{}):super.resume();}};},!!process.env.MUTED_BOOT);
  const page=await context.newPage();page.on('pageerror',e=>result.errors.push(e.message));
  const cdp=await context.newCDPSession(page);
  await page.goto(origin+prefix);await page.locator('#bundle').waitFor({state:'attached'});
@@ -85,8 +86,16 @@ try{
   if(stall==='twice'){await page.waitForFunction(()=>document.querySelector('#diagnostics').open,null,{timeout:100000});mark('두 번째 멈춤, 기록 열림');
    result.overlay=await page.locator('#restart-overlay').isVisible();result.status=await page.locator('#status').textContent();await page.screenshot({path:join(out,'log.png')});result.started='확인 안 함';}
  }
+ if(process.env.LOADING){
+  // 폰 크기에서 켜지는 동안의 표시를 1초마다 적고, 첫 화면에서 사라지는지 본다.
+  await page.setViewportSize({width:390,height:740});const from=Date.now(),seen=result.loading=[];
+  while(Date.now()-from<60000){await page.waitForTimeout(1000);const box=page.locator('#loading');if(!await box.isVisible()){result.hiddenAt=Math.round((Date.now()-from)/1000);break;}
+   const text=(await page.locator('#loading-text').textContent());if(seen.at(-1)?.split('…')[0]!==text.split('…')[0]){seen.push(text);await page.screenshot({path:join(out,'loading-'+seen.length+'.png')});}}
+  await page.screenshot({path:join(out,'loading-end.png')});await page.setViewportSize({width:1280,height:1050});
+ }
  for(const from=Date.now();Date.now()-from<60000&&!result.started;await page.waitForTimeout(500))result.started=(await read()).includes('Screen layout ready');
  if(stall){result.retryCount=await page.evaluate(()=>sessionStorage.getItem('dbzrpg-start-retry'));}
+ if(process.env.MUTED_BOOT)result.audio=await page.evaluate(()=>__audio.map(c=>c.state));
  await page.waitForTimeout(3500);
  for(let i=1;i<=+presses&&stall!=='twice';i++){
   await page.keyboard.down('z');await page.waitForTimeout(150);await page.keyboard.up('z');await page.waitForTimeout(1700);

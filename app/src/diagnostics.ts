@@ -14,6 +14,7 @@ function describe(value:unknown):string {
 // 게임 스크립트의 문법 경고는 수십 줄씩 나와 멈춘 지점 기록을 밀어낸다.
 const RUBY_STYLE_WARNING=/warning: don't put space before argument parentheses$/;
 // 이 오류가 나면 실행기는 되살아나지 않는다.
+const FIRST_FRAME='게임 화면 시작';
 const ENGINE_BROKEN=/memory access out of bounds|RuntimeError|Aborted|unreachable|실행기가 종료|WebGL 컨텍스트를 잃/;
 export class Diagnostics {
   private lines:string[]=[];
@@ -49,13 +50,15 @@ export class Diagnostics {
     if(this.watch.stalled()){this.watch.stop();const last=this.watch.lastOutput;this.log('시작 멈춤',`실행기 출력이 끊겼습니다 · 마지막 출력: ${last||'없음'}`);this.save();this.onStall?.(last);}
     if(this.play.check()){this.log('플레이 멈춤',`게임 화면 갱신이 끊겼습니다 · 장면: ${this.performance.sample?.scene??'모름'} · 마지막 출력: ${this.lastRunner||'없음'}`);this.save();this.onFreeze?.();}
   }
+  // 켜지는 동안 화면에 보여 줄 값.
+  loading(){return {seconds:this.startedAt?Math.round((Date.now()-this.startedAt)/1000):0,last:this.lastRunner,phase:this.phase};}
   text(){return this.lines.join('\n');}
   // 앱을 강제로 닫았어도 직전 실행이 타이틀 전에 어디서 멈췄는지 시작 화면에 보여 준다.
   previousStall():string|undefined{
     const prev=this.lines.filter(l=>l.startsWith('[이전 실행] ')).map(l=>l.replace(/^\[이전 실행\] /,''));
     let begin=-1;for(let i=prev.length-1;i>=0;i--)if(prev[i].includes('[단계] 실행 환경 확인 중')){begin=i;break;}
     if(begin<0)return;
-    const run=prev.slice(begin);if(run.some(l=>l.includes('Screen layout ready')))return;
+    const run=prev.slice(begin);if(run.some(l=>l.includes(FIRST_FRAME)))return;
     let beat:string|undefined,last:string|undefined;
     for(let i=run.length-1;i>=0&&(!beat||!last);i--){
       if(!beat)beat=run[i].match(/\[상태\] 경과 (\d+)초/)?.[1];
@@ -82,7 +85,7 @@ export class Diagnostics {
   runner(kind:'print'|'printErr',...values:unknown[]){
     const text=values.map(describe).join(' ');
     this.performance.accept(text);this.outputs++;this.lastRunnerAt=Date.now();
-    if(this.watch.output(text)==='ready')this.onReady?.();
+    if(this.watch.output(text)==='ready'){this.stage(FIRST_FRAME);this.onReady?.();}
     if(this.play.output(text)==='thawed'){this.log('플레이 멈춤','게임 화면 갱신이 돌아왔습니다.');this.onThaw?.();}
     const input=this.input.output(text);
     if(input){this.log('입력 끊김',{recover:'누른 버튼이 게임에 닿지 않아 눌린 상태를 모두 풉니다.',dead:'풀어 준 뒤에도 버튼이 닿지 않습니다.',ok:'버튼이 다시 닿습니다.'}[input]);this.save();this.onInputLost?.(input);}
