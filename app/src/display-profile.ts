@@ -16,6 +16,7 @@ import textBoundsSource from '../../patches/text_bounds.rb?raw';
 import battleNumberBackgroundSource from '../../patches/battle_number_background.rb?raw';
 import uniformTextSource from '../../patches/uniform_text.rb?raw';
 import optionDefaultsSource from '../../patches/option_defaults.rb?raw';
+import autosaveMenuSource from '../../patches/autosave_menu.rb?raw';
 import messageLayoutSource from '../../patches/message_layout.rb?raw';
 import battleSelectionLayoutSource from '../../patches/battle_selection_layout.rb?raw';
 export type TextQuality='high'|'basic';
@@ -49,6 +50,7 @@ export function webPatches(shadow:boolean):Record<string,string>{
     'Web/battle_selection_layout.rb':battleSelectionLayoutSource.replace(/\r\n/g,'\n'),
     'Web/uniform_text.rb':uniformTextSource.replace(/\r\n/g,'\n'),
     'Web/option_defaults.rb':optionDefaultsSource.replace(/\r\n/g,'\n'),
+    'Web/autosave_menu.rb':autosaveMenuSource.replace(/\r\n/g,'\n'),
     'Web/title_return.rb':titleReturnSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n'),
     // 반드시 마지막: 다른 패치가 원문을 다 고친 뒤 거대 메서드를 나눈다.
     'Web/method_split.rb':methodSplitSource.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n')};

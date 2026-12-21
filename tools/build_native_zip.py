@@ -31,7 +31,7 @@ MARK = b'# encoding: UTF-8\n'
 PATCHES = ['encoding', 'legacy_numeric', 'text_shadow', 'data_cache', 'screen_layout', 'image_text', 'message_spacing',
            'kanji_text', 'text_refinements', 'card_art', 'text_bounds', 'text_copy_bounds', 'battle_number_background',
            'status_badge', 'message_layout', 'battle_selection_layout',
-           'uniform_text', 'option_defaults', 'method_split']
+           'uniform_text', 'option_defaults', 'autosave_menu', 'method_split']
 LIVE = MARK + '''# 실행 환경이 $RGSS_SCRIPTS의 본문을 실제로 실행하는지 다음 칸으로 확인한다.
 $web_boot_live = false
 begin
