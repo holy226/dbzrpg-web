@@ -156,7 +156,7 @@ module WebImageText
         bitmap.font.color = Color.new(0,0,0,255)
         MENU_REGIONS.each do |x,y,width,height,label|
           bitmap.clear_rect(x,y,width,height)
-          bitmap.font.size = height >= 32 ? 36 : height >= 24 ? 32 : 28
+          bitmap.font.size = 32 # 모든 메뉴 문구를 본문과 같은 크기로 둔다.
           bitmap.draw_text(x,y,width,height,label)
         end
       end

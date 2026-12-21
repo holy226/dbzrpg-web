@@ -14,8 +14,8 @@ module WebBattleSelectionLayout
       return if width<=0
       natural=bitmap.text_size(value).width
       if natural>width
-        bitmap.font.size=[(SIZE*width.to_f/natural).floor,1].max
-        bitmap.font.size-=1 while bitmap.font.size>1 && bitmap.text_size(value).width>width
+        ratio=width.to_f/natural
+        bitmap.font.size=[(SIZE*ratio/0.7).floor,12].max if ratio<0.7
       end
       bitmap.draw_text(x,[[y,0].max,bitmap.height-32].min,width,32,value)
     ensure

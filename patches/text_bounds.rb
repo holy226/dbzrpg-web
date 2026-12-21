@@ -2,7 +2,7 @@
 # 글꼴 크기와 원래 셀 기준 좌표는 유지한다. 투명 여백을 가진 별도 문자표에
 # 셀 밖 잉크까지 보관하고 복사할 때 여백을 함께 합성한다.
 module WebTextBounds
-  FIGHT_LABEL_SIZE = 28
+  FIGHT_LABEL_SIZE = 32
   FIGHT_LABEL_Y = -2
   PAD = 4
   def self.with_scope(value)
@@ -62,14 +62,22 @@ module WebTextBounds
         background=[144,64,240,255] if row==3
       end
       ax,ay=position.map { |v| v*24 }
+      colored=name=='数字英語' && position[0]<10 && position[1].between?(2,7)
+      atlas.font.size=colored ? (background ? 28 : 32) : 22
       atlas.fill_rect(ax+PAD,ay+PAD,16,16,Color.new(*background)) if background
       if palette.size>1 && !background
         atlas.font.color=Color.new(*palette.find { |color| color!=fill })
         [[-1,0],[1,0],[0,-1],[0,1]].each do |dx,dy|
-          atlas.draw_text(ax+PAD+dx,ay+PAD-4+dy,16,24,label,1)
+          colored ? atlas.draw_text(ax+PAD-4+dx,ay+PAD-8+dy,24,32,label,1) : atlas.draw_text(ax+PAD+dx,ay+PAD-4+dy,16,24,label,1)
         end
       end
       atlas.font.color=Color.new(*fill)
+      # 피해량처럼 색이 있는 숫자도 본문과 같은 크기로 쓴다. 바탕 상자가 있는 번호는 상자 안에 맞춘다.
+      if colored
+        atlas.draw_text(ax+PAD-4,ay+PAD-8,24,32,label,1)
+        regions[[x,y]]=Rect.new(ax,ay,24,24)
+        next
+      end
       atlas.draw_text(ax+PAD,ay+PAD-4,16,24,label,1)
       regions[[x,y]]=Rect.new(ax,ay,24,24)
     end
@@ -290,11 +298,11 @@ if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS
   raise 'Text bounds status layout changed' unless status && status[3].include?(old) && status[3].include?(placement)
   # 다섯 개 24px 라벨만 복사한다. 다음 필살기 행의 윗부분은 복사 대상이 아니다.
   status[3].sub!(old,'rect = Rect.new(0, 192, 112, 120)')
-  status[3].sub!(placement,'@status_window.contents.blt(Status_lbx-16,Status_lby+92,picture,rect)')
+  status[3].sub!(placement,'@status_window.contents.blt(Status_lbx-16,Status_lby+96,picture,rect)')
   command=$RGSS_SCRIPTS.find { |s| s[3].is_a?(String) && s[3].include?('class Window_Command <') }
   old='if $game_switches[73] == true #横に並べる'
   raise 'Text bounds command layout changed' unless command && command[3].include?(old)
   # 상점의 3열 창은 높이가 한 줄이므로 스위치와 무관하게 가로 배치해야 한다.
   command[3].sub!(old,'if @column_max > 1 || $game_switches[73] == true # 가로 명령 배치')
 end
-puts '[web-patch] Text bounds ready: glyph=22 menu=36 overflow=4 fight=full-row/2'
+puts '[web-patch] Text bounds ready: glyph=22 menu=32 overflow=4 fight=full-row/2'

@@ -35,6 +35,12 @@ try{
   // press: 로그에 문구가 나올 때까지 키를 되풀이해 누른다.
   if(s.press){const from=Date.now();while(!lines.some(l=>l.includes(s.until))&&Date.now()-from<(s.max??30000)){await page.keyboard.down(s.press);await page.waitForTimeout(120);await page.keyboard.up(s.press);await page.waitForTimeout(s.every??900);}}
   if(s.until){const from=Date.now();while(!lines.some(l=>l.includes(s.until))&&Date.now()-from<(s.max??120000))await page.waitForTimeout(250);if(!lines.some(l=>l.includes(s.until)))result.missed.push(s.until);}
+  // sweep: 준비 문구 뒤의 이름으로 화면을 찍고 키를 눌러 다음 화면으로 넘어간다. done 문구가 나오면 끝낸다.
+  if(s.sweep){const from=Date.now(),seen=new Set();while(Date.now()-from<(s.max??90000)){
+   const line=lines.find((l,i)=>l.includes(s.sweep)&&!seen.has(i)&&seen.add(i));
+   if(line){await page.waitForTimeout(120);await page.screenshot({path:join(out,line.split(s.sweep)[1].trim()+'.png')});await page.keyboard.down(s.sweepKey??'z');await page.waitForTimeout(100);await page.keyboard.up(s.sweepKey??'z');}
+   else if(lines.some(l=>l.includes(s.done)))break;else await page.waitForTimeout(60);}
+   if(!lines.some(l=>l.includes(s.done)))result.missed.push(s.done);}
   if(s.wait)await page.waitForTimeout(s.wait);
   if(s.key){await page.keyboard.down(s.key);await page.waitForTimeout(s.hold??110);await page.keyboard.up(s.key);}
   if(s.eval)lines.push(`[eval ${Date.now()-t0}] `+JSON.stringify(await page.evaluate(s.eval)));

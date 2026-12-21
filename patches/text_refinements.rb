@@ -54,7 +54,8 @@ module WebTextRefinements
       if digit && opacity == 255
         width = rect.width
         run = @web_digit_run
-        if run && run[:source] == source && run[:y] == y && run[:width] == width && run[:row] == rect.y &&
+        # 다섯 자리 이상은 끝 두 자리만 8px 칸을 쓴다. 한 숫자로 묶어 같은 크기로 쓴다.
+        if run && run[:source] == source && run[:y] == y && rect.height == run[:height] &&
            (x == run[:left]-width || x == run[:right])
           if x < run[:left]
             run[:text] = digit + run[:text]; run[:left] = x
@@ -62,18 +63,19 @@ module WebTextRefinements
             run[:text] += digit; run[:right] += width
           end
         else
-          run = {source:source,y:y,width:width,row:rect.y,left:x,right:x+width,text:digit}
+          run = {source:source,y:y,height:rect.height,left:x,right:x+width,text:digit}
         end
+        wide = run[:right]-run[:left] >= run[:text].size*11
         previous = font.dup
         begin
           @web_drawing_digits = true
           clear_rect(run[:left],y,run[:right]-run[:left],rect.height)
-          self.font = Font.new('Noto Sans KR',width == 16 ? 22 : rect.y == 160 ? 12 : 20)
+          self.font = Font.new('Noto Sans KR',wide ? 32 : rect.y == 160 ? 12 : 20)
           font.bold = false; font.italic = false; font.shadow = false
           font.outline = false if font.respond_to?(:outline=)
           font.color = Color.new(5,5,5,255)
           # 각 칸에 가운데 정렬한 글자를 놓는 대신 전체 폭의 오른쪽에 붙인다.
-          draw_text(run[:left],y+(width == 16 ? -4 : 0),run[:right]-run[:left],width == 16 ? 24 : rect.height,run[:text],2)
+          draw_text(run[:left],y+(wide ? -8 : 0),run[:right]-run[:left],wide ? 32 : rect.height,run[:text],2)
         ensure
           self.font = previous; @web_drawing_digits = false
         end

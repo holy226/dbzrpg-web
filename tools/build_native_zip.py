@@ -30,7 +30,8 @@ MARK = b'# encoding: UTF-8\n'
 # 웹 전용인 performance(측정 출력)와 title_return(페이지 새로고침)은 넣지 않는다. 순서는 웹판과 같다.
 PATCHES = ['encoding', 'legacy_numeric', 'text_shadow', 'data_cache', 'screen_layout', 'image_text', 'message_spacing',
            'kanji_text', 'text_refinements', 'card_art', 'text_bounds', 'text_copy_bounds', 'battle_number_background',
-           'status_badge', 'message_layout', 'battle_selection_layout', 'method_split']
+           'status_badge', 'message_layout', 'battle_selection_layout',
+           'uniform_text', 'method_split']
 LIVE = MARK + '''# 실행 환경이 $RGSS_SCRIPTS의 본문을 실제로 실행하는지 다음 칸으로 확인한다.
 $web_boot_live = false
 begin

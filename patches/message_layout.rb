@@ -17,11 +17,11 @@ module WebMessageLayout
       x=[x,0].max;y=[y,0].max
       available=bitmap.width-x-2
       return if available<=0
-      # RGSS draw_text는 가로만 압축한다. 높이도 비례하도록 넘치는 줄만 크기를 줄인다.
+      # 글자 크기를 통일하려고 넘치는 줄은 draw_text의 가로 압축을 쓴다. 70%보다 좁을 때만 크기를 줄인다.
       natural=bitmap.text_size(value).width
       if natural>available
-        bitmap.font.size=[(SIZE*available.to_f/natural).floor,1].max
-        bitmap.font.size-=1 while bitmap.font.size>1 && bitmap.text_size(value).width>available
+        ratio=available.to_f/natural
+        bitmap.font.size=[(SIZE*ratio/0.7).floor,12].max if ratio<0.7
       end
       bitmap.draw_text(x,y,available,LINE,value)
     ensure
@@ -56,7 +56,7 @@ class Scene_Story_So_Far
     # 제목도 본문과 같은 크기로 키워 창 가운데에 다시 쓴다.
     c=@titale_window.contents
     c.clear
-    c.font.size=WebMessageLayout::SIZE+4
+    c.font.size=WebMessageLayout::SIZE
     c.font.color.set(0,0,0)
     c.draw_text(0,0,c.width,c.height,'줄거리',1)
   end
