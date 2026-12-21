@@ -82,15 +82,15 @@ function reopenEngine(){const count=noteStartStall(sessionStorage);
   mux.clear();diagnostics.log('시작 멈춤',`${count}번째 · 실행 환경을 새로 엽니다.`);diagnostics.save();status('게임 엔진이 멈춰 다시 여는 중…');location.reload();}
 // 플레이 중 멈춤: 먼저 소리 장치를 깨워 되살려 보고, 안 되면 다시 열지 묻는다. 갱신이 돌아오면 안내를 닫는다.
 let freezeTimer:ReturnType<typeof setTimeout>|undefined,freezeLasting=false;
-function showFreeze(stage:'try'|'reopen',lasting=false){
+function showFreeze(stage:'try'|'reopen'|'input',lasting=false){
   clearTimeout(freezeTimer);freezeLasting=lasting;mux.clear();
-  $('freeze-title').textContent=stage==='try'?'게임이 멈춘 것 같습니다':lasting?'게임 화면이 끊겼습니다':'되살아나지 않습니다';
+  $('freeze-title').textContent=stage==='try'?'게임이 멈춘 것 같습니다':stage==='input'?'버튼이 게임에 닿지 않습니다':lasting?'게임 화면이 끊겼습니다':'되살아나지 않습니다';
   $('freeze-text').textContent=stage==='try'?'「이어서 하기」를 누르면 되살려 봅니다. 장면을 읽는 중이면 이 안내는 저절로 사라집니다.'
     :'다시 열면 타이틀로 갑니다. 저장하지 않은 진행은 사라집니다. 타이틀의 「자동 저장」을 고를 수 있으면 마지막으로 이긴 일반 전투 뒤부터 이어 할 수 있습니다.';
   $('freeze-continue').textContent=stage==='try'?'이어서 하기':'더 기다리기';$('freeze-continue').className=stage==='try'?'primary':'';
   $('freeze-reopen').hidden=stage==='try';$('freeze-reopen').className='primary';
   $('freeze-continue').onclick=()=>{
-    if(stage==='reopen'){hideFreeze();diagnostics.play.wait();return;}
+    if(stage!=='try'){hideFreeze();diagnostics.play.wait();return;}
     void runner.unlockAudio();$('freeze-text').textContent='되살리는 중…';freezeTimer=setTimeout(()=>showFreeze('reopen'),5000);
   };
   $('freeze-overlay').hidden=false;
@@ -98,6 +98,13 @@ function showFreeze(stage:'try'|'reopen',lasting=false){
 function hideFreeze(){clearTimeout(freezeTimer);freezeLasting=false;$('freeze-overlay').hidden=true;}
 diagnostics.onFreeze=()=>{if(running&&!freezeLasting)showFreeze('try');};
 diagnostics.onThaw=()=>{if(!freezeLasting)hideFreeze();};
+// 버튼이 닿지 않으면 먼저 눌린 상태를 모두 풀고, 그래도 안 되면 묻는다. 다시 닿으면 안내를 닫는다.
+diagnostics.onInputLost=state=>{
+  if(!running)return;
+  if(state==='recover')mux.clear();
+  else if(state==='dead'){if(!freezeLasting)showFreeze('input');}
+  else if(!freezeLasting)hideFreeze();
+};
 // 그래픽을 잃으면 게임은 돌아도 화면이 돌아오지 않는다.
 diagnostics.onGraphicsLost=()=>{if(running)showFreeze('reopen',true);};
 $('freeze-reopen').onclick=()=>{notePlayReopen(sessionStorage);sessionStorage.setItem(TITLE_RETURN_KEY,'1');diagnostics.log('플레이 멈춤','사용자가 다시 열기를 골랐습니다.');diagnostics.save();location.reload();};

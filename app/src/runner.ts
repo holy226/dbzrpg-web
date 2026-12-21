@@ -60,7 +60,7 @@ export class GameRunner {
     this.scheduleFlush();
     }catch(e){diagnostics.fail(e);throw e;}
   }
-  input(button:string,down:boolean){if(!this.instance)return;if(down)void this.unlockAudio();(down?this.instance.pressDown:this.instance.pressUp).call(this.instance,button);}
+  input(button:string,down:boolean){if(!this.instance)return;if(down){void this.unlockAudio();diagnostics.input.press();}(down?this.instance.pressDown:this.instance.pressUp).call(this.instance,button);}
   // 페이지를 다시 열기 전에 실행기·스레드·그래픽 메모리를 돌려준다. 아이폰은 이전 메모리를 늦게 비운다.
   shutdown(canvas?:HTMLCanvasElement){
     clearInterval(this.timer);const instance=this.instance;this.instance=undefined;

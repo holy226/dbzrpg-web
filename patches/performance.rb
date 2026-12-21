@@ -14,6 +14,7 @@ module WebPerformance
       puts '[WP_RESET]' if @last
       @start = time
       @frames = 0
+      @polls = 0
       @counts = {} if PROFILE
     else
       @frames += 1
@@ -23,6 +24,8 @@ module WebPerformance
     @scene_key = scene_key
     elapsed = time - @start
     if elapsed >= 2000.0
+      puts "[WP_POLL]\t#{@polls}\t#{@frames}"
+      @polls = 0
       puts ["[WP_FRAME]", @frames, elapsed, scene].join("\t")
       if PROFILE
         @counts.keys.sort.each do |key|
@@ -33,6 +36,18 @@ module WebPerformance
       @start = time
       @frames = 0
     end
+  end
+  KEYS = [Input::DOWN, Input::LEFT, Input::RIGHT, Input::UP, Input::A, Input::B, Input::C,
+          Input::X, Input::Y, Input::Z, Input::L, Input::R]
+  @polls = 0
+  @held = 0
+  # 버튼이 게임까지 닿았는지 웹 화면이 알 수 있게 새로 눌린 순간만 알린다.
+  def self.input
+    @polls += 1
+    held = 0
+    KEYS.each_with_index { |key, i| held |= 1 << i if Input.press?(key) }
+    puts '[WP_KEY]' if held & ~@held != 0
+    @held = held
   end
   def self.wrap(owner, name)
     return unless owner.method_defined?(name) || owner.private_method_defined?(name)
@@ -61,6 +76,14 @@ class << Graphics
   def update
     result = web_perf_update
     WebPerformance.frame
+    result
+  end
+end
+class << Input
+  alias_method :web_perf_update, :update
+  def update
+    result = web_perf_update
+    WebPerformance.input
     result
   end
 end

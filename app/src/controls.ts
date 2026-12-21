@@ -87,6 +87,7 @@ export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string
     }
     if(d)vibrate();
   };
+  const owners:Set<number>[]=[];
   const pulse=new TouchPulse(send),slide=new DirectionSlide(send);
   const dpad=root.querySelector<HTMLElement>('.dpad')!,pointers=new Set<number>(),origins=new Map<number,DirectionOrigin>();
   const move=(e:PointerEvent)=>{e.preventDefault();slide.move(e.pointerId,directionsAt(e.clientX,e.clientY,dpad.getBoundingClientRect(),origins.get(e.pointerId)));};
@@ -104,13 +105,15 @@ export function bindControls(root:HTMLElement, mux:InputMux, status:(text:string
   for(const el of root.querySelectorAll<HTMLButtonElement>('[data-control]')){
     if(dpad.contains(el))continue;
     const c=controls[el.dataset.control as keyof typeof controls];
-    const own=new Set<number>();
+    const own=new Set<number>();owners.push(own);
     const mark=()=>{el.classList.toggle('pressed',own.size>0);el.setAttribute('aria-pressed',String(own.size>0));};
     el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);own.add(e.pointerId);mark();pulse.down(e.pointerId,c.retro);});
     const release=(e:PointerEvent)=>{own.delete(e.pointerId);mark();pulse.up(e.pointerId);};
     el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('lostpointercapture',release);
   }
   let connected=false,raf=0; const poll=()=>{const next=syncGamepads(navigator.getGamepads?.()??[],mux);if(next.connected&&!connected){pulse.cancel();slide.cancel();pointers.clear();origins.clear();}connected=next.connected;status(next.label,connected);raf=requestAnimationFrame(poll);};raf=requestAnimationFrame(poll);
-  const clear=()=>{pulse.cancel();slide.cancel();pointers.clear();origins.clear();held.clear();mux.clear();root.querySelectorAll('.pressed').forEach(e=>{e.classList.remove('pressed');e.setAttribute('aria-pressed','false');});};
+  const clear=()=>{pulse.cancel();slide.cancel();pointers.clear();origins.clear();held.clear();mux.clear();owners.forEach(own=>own.clear());root.querySelectorAll('.pressed').forEach(e=>{e.classList.remove('pressed');e.setAttribute('aria-pressed','false');});};
+  // 첫 손가락이 새로 닿았다면 남아 있는 다른 손가락은 없다. 놓친 해제 때문에 버튼이 눌린 채 굳는 것을 푼다.
+  root.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.isPrimary&&[...held.values()].some(ids=>ids.size))clear();},{capture:true});
   window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);clear();}else{cancelAnimationFrame(raf);raf=requestAnimationFrame(poll);}});
 }

@@ -1,6 +1,7 @@
 import {FramePerformance} from './performance';
 import {StartWatchdog} from './start-watchdog';
 import {PlayWatchdog} from './play-watchdog';
+import {InputWatchdog} from './input-watchdog';
 // 진단은 이 기기 안(메모리·localStorage)에만 보관한다. 게임 파일·비밀번호를 기록하거나 전송하지 않는다.
 function describe(value:unknown):string {
   if(value instanceof Error)return value.stack??`${value.name}: ${value.message}`;
@@ -26,6 +27,8 @@ export class Diagnostics {
   memory?:()=>number;
   watch=new StartWatchdog();
   play=new PlayWatchdog();
+  input=new InputWatchdog();
+  onInputLost?:(state:'recover'|'dead'|'ok')=>void;
   onFreeze?:()=>void;onThaw?:()=>void;onGraphicsLost?:()=>void;
   onStall?:(last:string)=>void;onReady?:()=>void;
   private beat?:ReturnType<typeof setInterval>;
@@ -68,7 +71,7 @@ export class Diagnostics {
     this.lines=this.lines.slice(-400);this.persist();this.update();
   }
   stage(message:string){this.phase=message;this.log('단계',message);}
-  begin(){this.performance=new FramePerformance();clearTimeout(this.timer);clearInterval(this.beat);this.startedAt=this.lastBeat=Date.now();this.beat=setInterval(()=>this.heartbeat(),5000);this.outputs=0;this.ready=false;this.failed=false;this.notice='';this.watch.stop();this.play.reset();
+  begin(){this.performance=new FramePerformance();clearTimeout(this.timer);clearInterval(this.beat);this.startedAt=this.lastBeat=Date.now();this.beat=setInterval(()=>this.heartbeat(),5000);this.outputs=0;this.ready=false;this.failed=false;this.notice='';this.watch.stop();this.play.reset();this.input.reset();
     this.stage('실행 환경 확인 중…');this.timer=setTimeout(()=>{
       if(this.failed)return;
       if(!this.outputs||!this.ready){this.notice=!this.outputs?'20초 동안 실행기 출력이 없습니다. 로딩 또는 워커 초기화가 멈췄을 수 있습니다.':'20초가 지났지만 실행기 준비가 끝나지 않았습니다.';this.log('주의',this.notice);}
@@ -81,11 +84,13 @@ export class Diagnostics {
     this.performance.accept(text);this.outputs++;this.lastRunnerAt=Date.now();
     if(this.watch.output(text)==='ready')this.onReady?.();
     if(this.play.output(text)==='thawed'){this.log('플레이 멈춤','게임 화면 갱신이 돌아왔습니다.');this.onThaw?.();}
+    const input=this.input.output(text);
+    if(input){this.log('입력 끊김',{recover:'누른 버튼이 게임에 닿지 않아 눌린 상태를 모두 풉니다.',dead:'풀어 준 뒤에도 버튼이 닿지 않습니다.',ok:'버튼이 다시 닿습니다.'}[input]);this.save();this.onInputLost?.(input);}
     if(text.includes('[web-engine] WebGL context lost')){this.fail('WebGL 컨텍스트를 잃었습니다. 페이지를 다시 열어 주세요.');this.save();this.onGraphicsLost?.();return;}
     if(this.ready&&!this.failed)this.notice='';
     // 정상 성능 패킷은 내부 표시에만 사용한다. 잘못된 패킷·오류는 보존한다.
     const plain=text.replace(/^(?:\[(?:libretro INFO|mkxp-z stdout)\]\s*)+/,'');
-    if(/^\[WP_FRAME\]\t\d+\t[\d.]+\t\w+$/.test(plain)||plain==='[WP_RESET]'){this.update();return;}
+    if(/^\[WP_FRAME\]\t\d+\t[\d.]+\t\w+$/.test(plain)||plain==='[WP_RESET]'||plain==='[WP_KEY]'||/^\[WP_POLL\]\t\d+\t\d+$/.test(plain)){this.update();return;}
     this.lastRunner=text.replace(/\[(libretro|mkxp-z)[^\]]*\]\s*/g,'');this.log('실행기 '+kind,...values);
   }
   fail(error:unknown){this.failed=true;if(ENGINE_BROKEN.test(describe(error))){this.watch.broken();this.play.broken();}clearTimeout(this.timer);this.notice='실행 오류: '+describe(error);this.log('오류',error);}

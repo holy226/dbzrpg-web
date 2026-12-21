@@ -2,6 +2,7 @@
 // 사용: node tools/web-smoke.mjs <이름> [버튼 횟수]
 // STALL=once: 첫 시작에서 엔진 스레드를 묶어 멈추게 한 뒤 다시 시작을 확인한다.
 // STALL=twice: 첫 시작은 짝이 안 맞는 엔진(local/native/engine-new)으로 오류를 내고, 다음 시작은 스레드를 묶는다.
+// PLAY=keys: 화면 버튼 전부와, 손 뗀 신호를 놓친 버튼이 닿는지 본다. mailbox: 엔진 우편함 알림을 잃게 한다. nokeys: 키를 모두 버린다.
 // PLAY=pause: 일시정지 20초와 그 뒤 20초 동안 안내가 잘못 뜨지 않는지 본다.
 // PLAY=audio|slow|hang|lost: 필드까지 간 뒤 소리 장치 정지/22초 묶음/계속 묶음/그래픽 끊김을 일으켜 플레이 중 멈춤 안내를 확인한다.
 import {createRequire} from 'node:module';
@@ -21,6 +22,12 @@ const server=createServer((request,response)=>{
  // 세 번째 방문이 첫 시작이다(시험 자료 넣기, 글자 설정 이전 뒤 새로 열기).
  if(file.endsWith('index.html'))visits++;
  if(stall==='twice'&&visits===3&&file.endsWith('.wasm'))file=resolve('local/native/engine-new/mkxp-z_libretro.wasm');
+ if(['keys','mailbox','nokeys'].includes(play)&&/mkxp-z_libretro.*\.js$/.test(file)){
+  let text=readFileSync(file,'utf8');
+  for(const [a,b]of [['var keyEventHandlerFunc=e=>{','var keyEventHandlerFunc=e=>{globalThis.__sent=(globalThis.__sent??0)+1;if(globalThis.__dropKeys)return;'],['wait.value.then(checkMailbox);','wait.value.then(()=>{if(globalThis.__deaf)return;checkMailbox()});']]){
+   if(text.split(a).length!==2)throw Error('시험용 자리를 찾지 못함: '+a);text=text.replace(a,b);}
+  response.writeHead(200,{'Content-Type':'text/javascript','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}).end("if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope)new BroadcastChannel('smoke-deaf').onmessage=()=>{globalThis.__deaf=true;};\n"+text);return;
+ }
  if(play&&play!=='audio'&&/mkxp-z_libretro.*\.js$/.test(file)){
   // 신호를 받으면 실행기 스레드를 모두 묶는다.
   response.writeHead(200,{'Content-Type':'text/javascript','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}).end("if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope){const all=[],get=OffscreenCanvas.prototype.getContext;OffscreenCanvas.prototype.getContext=function(...a){const c=get.apply(this,a);if(c)all.push(c);return c;};new BroadcastChannel('smoke-hang').onmessage=({data})=>{if(data==='lost'){for(const c of all)c.getExtension('WEBGL_lose_context')?.loseContext();return;}Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,"+(play==='slow'?22000:'Infinity')+");};}\n"+readFileSync(file,'utf8'));return;
@@ -84,7 +91,26 @@ try{
   if(play==='audio'){result.audio=await page.evaluate(async()=>{globalThis.__block=true;for(const c of __audio)await c.suspend();return __audio.map(c=>c.state);});}
   if(play==='hang'||play==='slow')await page.evaluate(()=>new BroadcastChannel('smoke-hang').postMessage(1));
   if(play==='lost')await page.evaluate(()=>new BroadcastChannel('smoke-hang').postMessage('lost'));
-  if(play==='pause'){
+  if(['keys','mailbox','nokeys'].includes(play)){
+   const tap=(control,options={})=>page.evaluate(async([control,{id=100+Math.random()*1e6|0,primary=true,lose=false}])=>{
+    const el=document.querySelector(`[data-control="${control}"]`),r=el.getBoundingClientRect(),init={pointerId:id,pointerType:'touch',isPrimary:primary,bubbles:true,cancelable:true,clientX:r.x+r.width/2,clientY:r.y+r.height/2};
+    // 만들어 낸 이벤트에는 실제 손가락이 없어 붙잡기가 거절된다.
+    Element.prototype.setPointerCapture=()=>{};
+    const before=globalThis.__sent??0;el.dispatchEvent(new PointerEvent('pointerdown',init));await new Promise(r=>setTimeout(r,120));if(!lose)el.dispatchEvent(new PointerEvent('pointerup',init));await new Promise(r=>setTimeout(r,250));return (globalThis.__sent??0)-before;
+   },[control,options]);
+   const lost=async()=>(await read()).split('\n').filter(l=>l.includes('[입력 끊김]')).map(l=>l.slice(26,80));
+   if(play==='keys'){
+    result.sent={};for(const c of ['up','down','left','right','y','z','l','r','fast','menu','cancel','confirm','select','start']){let n=0;for(let i=0;i<4;i++)n+=await tap(c);result.sent[c]=n;await page.waitForTimeout(700);}
+    result.lost=await lost();
+    await tap('confirm',{lose:true,id:7});result.stuck=await tap('confirm',{primary:false});result.unstuck=await tap('confirm');mark('측정 끝');
+   }else{
+    if(play==='mailbox')await page.evaluate(()=>new BroadcastChannel('smoke-deaf').postMessage(1));else await page.evaluate(()=>{globalThis.__dropKeys=true;});
+    for(let i=0;i<30&&!await page.locator('#freeze-overlay').isVisible();i++){await tap(i%2?'left':'right');if(i%6===5)steps.push(`${i+1}번 누름: ${(await page.locator('#diagnostic-performance').textContent()).slice(0,8)} ${JSON.stringify(await lost())}`);if(play==='mailbox'&&(await lost()).some(l=>l.includes('다시 닿')))break;}
+    result.lost=await lost();result.frozen=await page.locator('#freeze-overlay').isVisible();if(result.frozen){result.title=await title();await page.screenshot({path:join(out,'input.png')});
+     await page.evaluate(()=>{globalThis.__dropKeys=false;});await page.locator('#freeze-continue').click();await tap('left');await tap('right');await page.waitForTimeout(500);result.after=await lost();}
+    mark('끝');
+   }
+  }else if(play==='pause'){
    await page.locator('#pause').click();await page.waitForTimeout(20000);await page.locator('#resume').click();await page.waitForTimeout(20000);
    result.frozen=(await read()).includes('플레이 멈춤')||await page.locator('#freeze-overlay').isVisible();result.fps=(await page.locator('#diagnostic-performance').textContent()).slice(0,60);mark('측정 끝');
   }else if(play==='audio'){
