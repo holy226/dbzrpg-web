@@ -122,3 +122,8 @@ describe('조작과 저장 경로', () => {
     expect(savePath('../Save01.rvdata')).toBe(false); expect(savePath('game.mkxpz')).toBe(false);
   });
 });
+it('앱용 ZIP이나 원본 ZIP을 잘못 고르면 알려 준다',async()=>{
+  const {validateBundle}=await import('./bundle');
+  await expect(validateBundle(new Blob([zipSync({'DBZ-RPG-KR/mkxp.json':new Uint8Array([1])})]))).rejects.toThrow('앱(XP Pocket)용');
+  await expect(validateBundle(new Blob([zipSync({'DragonBallZ_RPG_Ver1.072/Game.ini':new Uint8Array([1])})]))).rejects.toThrow('원본 ZIP');
+});

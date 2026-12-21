@@ -21,7 +21,14 @@ export function patchedScripts(data:Uint8Array){
 }
 export function webIni(data:Uint8Array){let text=new TextDecoder('euc-kr').decode(data),scripts=false,title=false;text=text.split(/\r?\n/).map(line=>{const k=line.split('=')[0].trim().toLowerCase();if(k==='scripts'){scripts=true;return 'Scripts=Data/ScriptsWeb.rvdata';}if(k==='title'){title=true;return 'Title=DBZRPG-KO-Web-v1';}return line;}).join('\n');if(!scripts||!title)throw Error('Game.ini에 Scripts/Title이 없습니다.');return strToU8(text+'\n');}
 export const config=displayConfig({preloadScript:['Web/encoding.rb','Web/legacy_numeric.rb'],rgssVersion:2,syntaxTransform:2,defScreenW:640,defScreenH:480,windowTitle:'DBZRPG-KO-Web-v1',fontKerning:false},'high');
-export async function validateBundle(blob:Blob){const r=await ZipReader.open(blob);const names=new Set(r.entries.map(e=>e.name));for(const name of ['Game.ini','Game.rgss2a','mkxp.json','Data/ScriptsWeb.rvdata'])if(!names.has(name))throw Error('웹용 묶음에 파일이 없습니다: '+name);for(const e of r.entries)if(/\.(exe|dll)$/i.test(e.name))throw Error('실행 파일이 포함된 묶음은 가져올 수 없습니다.');return r;}
+// 비슷한 ZIP을 잘못 고르면 무엇을 골라야 하는지 알려 준다.
+function wrongZip(names:Set<string>){
+  if(names.has('mkxp.json'))return;
+  const list=[...names];
+  if(list.some(n=>/^[^/]+\/mkxp\.json$/.test(n)))throw Error('앱(XP Pocket)용 ZIP입니다. 웹판에는 DBZ-RPG-WEB.zip을 골라 주세요.');
+  if(list.some(n=>/^DragonBallZ_RPG_Ver1\.072\//.test(n)))throw Error('원본 ZIP입니다. DBZ-RPG-WEB.zip을 고르거나 아래 「원본과 패치 ZIP 두 개로 넣기」를 쓰세요.');
+}
+export async function validateBundle(blob:Blob){const r=await ZipReader.open(blob);const names=new Set(r.entries.map(e=>e.name));wrongZip(names);for(const name of ['Game.ini','Game.rgss2a','mkxp.json','Data/ScriptsWeb.rvdata'])if(!names.has(name))throw Error('웹용 묶음에 파일이 없습니다: '+name);for(const e of r.entries)if(/\.(exe|dll)$/i.test(e.name))throw Error('실행 파일이 포함된 묶음은 가져올 수 없습니다.');return r;}
 export async function buildBundle(original:Blob,patch:Blob,password:string,write:(b:Uint8Array)=>Promise<void>,progress:(s:string)=>void,assets:{font:Blob;license:Blob;kanji?:Blob},spool?:(reader:ZipReader,entry:import('./archive').ZipEntry,password:string)=>Promise<Blob>,quality:TextQuality='high',shadow=false){
   const source=await ZipReader.open(original),ko=await ZipReader.open(patch);
   const find=(name:string)=>{const matches=ko.entries.filter(e=>e.name===name||e.name.endsWith('/'+name));if(matches.length!==1)throw Error('패치 ZIP에서 파일을 하나만 찾을 수 있어야 합니다: '+name);return matches[0];};

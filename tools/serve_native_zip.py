@@ -17,6 +17,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 BASE = ROOT / 'local/native/DBZ-RPG-KR.zip'
 OLD = ROOT / 'local/native/DBZ-RPG-KR-114.zip'
+WEB = ROOT / 'local/native/DBZ-RPG-WEB.zip'
 SEND = ROOT / 'local/native/send'
 TOP = 'DBZ-RPG-KR/'
 SAVE = re.compile(r'(?:Save[\w-]*\.rvdata|WebSettings\.ini)\Z', re.I)
@@ -39,6 +40,7 @@ h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}a{color:#0b
 문제가 있으면 <a href="https://apps.apple.com/kr/app/id6779939767">Runa</a> (4,400원)로 바꾸면 됩니다. 같은 ZIP을 씁니다.</div>
 <h2>4. 앱에서 가져오기</h2><div>앱의 가져오기(Import)에서 <b>DBZ-RPG-KR.zip</b>을 고르면 끝입니다.<br>
 첫 화면 왼쪽 위에 <b>%(version)s</b>이 보이면 새 판입니다.</div>
+%(web)s
 %(old)s
 <script>f.onchange=async()=>{if(!f.files[0])return;s.textContent='넣는 중…';try{const r=await fetch('saves',{method:'POST',body:f.files[0]});s.textContent=await r.text()}catch(e){s.textContent='실패: '+e}}</script></html>'''
 
@@ -103,6 +105,13 @@ def old_text():
             '<a href="%s">v1.1.4 받기</a></div>' % OLD.name)
 
 
+def web_text():
+    if not WEB.exists():
+        return ''
+    return ('<h2>웹판에 넣을 파일</h2><div class="box">웹판(홈 화면 아이콘)용은 앱용과 다릅니다. 받아서 풀지 말고 웹판의 ‘게임 파일 선택’에서 고르세요.<br>'
+            '<a class="go" href="%s">웹판용 ZIP 받기 · %dMB</a></div>' % (WEB.name, WEB.stat().st_size // 1000000))
+
+
 def byte_range(header, size):
     found = re.match(r'bytes=(\d*)-(\d*)\Z', header or '')
     if not found or not (found[1] or found[2]):
@@ -129,8 +138,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
         if path == '/%s/' % self.token:
-            return self.reply(200, PAGE % {'version': build_version(), 'size': current().stat().st_size // 1000000, 'saves': saves_text(), 'old': old_text()}, 'text/html; charset=utf-8')
-        files = {'/%s/%s' % (self.token, BASE.name): current(), '/%s/%s' % (self.token, OLD.name): OLD}
+            return self.reply(200, PAGE % {'version': build_version(), 'size': current().stat().st_size // 1000000, 'saves': saves_text(), 'old': old_text(), 'web': web_text()}, 'text/html; charset=utf-8')
+        files = {'/%s/%s' % (self.token, BASE.name): current(), '/%s/%s' % (self.token, OLD.name): OLD, '/%s/%s' % (self.token, WEB.name): WEB}
         if path not in files or not files[path].exists():
             return self.reply(404, '없는 주소입니다.')
         with open(files[path], 'rb') as source:

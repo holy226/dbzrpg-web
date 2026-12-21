@@ -2,6 +2,7 @@
 // 사용: node tools/web-smoke.mjs <이름> [버튼 횟수]
 // STALL=once: 첫 시작에서 엔진 스레드를 묶어 멈추게 한 뒤 다시 시작을 확인한다.
 // STALL=twice: 첫 시작은 짝이 안 맞는 엔진(local/native/engine-new)으로 오류를 내고, 다음 시작은 스레드를 묶는다.
+// IMPORT=파일: 첫 화면에서 그 파일 하나를 골라 가져온 뒤 시작한다.
 // PLAY=keys: 화면 버튼 전부와, 손 뗀 신호를 놓친 버튼이 닿는지 본다. mailbox: 엔진 우편함 알림을 잃게 한다. nokeys: 키를 모두 버린다.
 // PLAY=pause: 일시정지 20초와 그 뒤 20초 동안 안내가 잘못 뜨지 않는지 본다.
 // PLAY=audio|slow|hang|lost: 필드까지 간 뒤 소리 장치 정지/22초 묶음/계속 묶음/그래픽 끊김을 일으켜 플레이 중 멈춤 안내를 확인한다.
@@ -55,6 +56,12 @@ try{
  await page.goto(origin+prefix);await page.locator('#bundle').waitFor({state:'attached'});
  await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:4*1024**3});
  await page.evaluate(()=>{const i=document.createElement('input');i.type='file';i.id='smoke-seed';document.body.append(i);});
+ if(process.env.IMPORT){
+  await page.setViewportSize({width:390,height:844});await page.screenshot({path:join(out,'setup.png')});
+  await page.setInputFiles('#bundle',resolve('local/native/DBZ-RPG-KR.zip'));await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('가져오기 실패'),null,{timeout:30000});result.wrong=await page.locator('#status').textContent();
+  await page.setViewportSize({width:1280,height:1050});
+  await page.setInputFiles("#bundle",resolve(process.env.IMPORT));
+ }else{
  await page.setInputFiles('#smoke-seed',resolve('../rpg-web/local/runner/aeth/aetherion.mkxpz'));
  await page.evaluate(async saves=>{
   const root=await navigator.storage.getDirectory(),file=document.querySelector('#smoke-seed').files[0];
@@ -64,7 +71,7 @@ try{
   const db=await new Promise((res,rej)=>{const r=indexedDB.open('dbzrpg-web-v1',1);r.onupgradeneeded=()=>r.result.createObjectStore('files');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
   await new Promise((res,rej)=>{const t=db.transaction('files','readwrite');t.objectStore('files').put({name:'smoke.mkxpz',size:file.size,backend:'opfs',label:'실행 확인'},'active');t.oncomplete=res;t.onerror=()=>rej(t.error);});db.close();
  },JSON.parse(readFileSync(resolve('local/feedback/qa14/fixture/saves.json'),'utf8')));
- await page.reload({waitUntil:'domcontentloaded'});
+ await page.reload({waitUntil:'domcontentloaded'});}
  await page.waitForFunction(()=>{const s=document.querySelector('#start');return s&&!s.disabled&&!s.closest('[hidden]');},null,{timeout:120000});
  result.ready=Math.round((Date.now()-t0)/1000);
  const read=async()=>log=await page.locator('#diagnostic-log').inputValue();
