@@ -10,12 +10,12 @@ afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();vi.useRealTimers();});
 it('OPFS 동기 접근 실패 때 메모리로 게임과 기존 세이브를 읽고 마운트를 요청하지 않는다',async()=>{
   vi.useFakeTimers();vi.stubGlobal('crossOriginIsolated',true);vi.stubGlobal('location',{href:'http://localhost/'});env.ok=false;
   const runner=new GameRunner();await runner.start({backend:'opfs',name:'game.mkxpz',size:4,label:'게임'},new EventTarget() as HTMLCanvasElement);
-  expect(await env.options.rom.fileContent.text()).toBe('game');expect(new TextDecoder().decode(env.files['/nostalgist/persistent/saves/mkxp-z/Save1.rvdata'])).toBe('saved');
+  expect(runner.engineTouched).toBe(true);expect(await env.options.rom.fileContent.text()).toBe('game');expect(new TextDecoder().decode(env.files['/nostalgist/persistent/saves/mkxp-z/Save1.rvdata'])).toBe('saved');
   const module={ENV:{} as any};env.options.emscriptenModule.preRun[0](module);expect(module.ENV.OPFS_MOUNT).toBeUndefined();runner.pause();
 });
 it('공유 메모리 미지원은 무한 검은 화면 대신 진단 오류가 된다',async()=>{
   vi.useFakeTimers();vi.stubGlobal('crossOriginIsolated',true);vi.stubGlobal('SharedArrayBuffer',undefined);
-  const runner=new GameRunner();await expect(runner.start({backend:'opfs',name:'game',size:4,label:''},new EventTarget() as HTMLCanvasElement)).rejects.toThrow('SharedArrayBuffer');expect(diagnostics.notice).toContain('SharedArrayBuffer');
+  const runner=new GameRunner();await expect(runner.start({backend:'opfs',name:'game',size:4,label:''},new EventTarget() as HTMLCanvasElement)).rejects.toThrow('SharedArrayBuffer');expect(runner.engineTouched).toBe(false);expect(diagnostics.notice).toContain('SharedArrayBuffer');
 });
 it.each([{quality:undefined,width:1280,height:960},{quality:'basic' as const,width:640,height:480}])('글자 품질 $quality의 내부 해상도를 실행기에 전달한다',async({quality,width,height})=>{
   vi.useFakeTimers();vi.stubGlobal('crossOriginIsolated',true);vi.stubGlobal('location',{href:'http://localhost/'});env.ok=false;

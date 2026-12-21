@@ -1,5 +1,7 @@
 // 빌드한 웹판(app/dist)을 독립 Chrome에서 한 번 실행해 이어하기까지 화면과 로그를 남긴다. 게임 자료는 local 밖으로 나가지 않는다.
 // 사용: node tools/web-smoke.mjs <이름> [버튼 횟수]
+// STALL=once: 첫 시작에서 엔진 스레드를 묶어 멈추게 한 뒤 다시 시작을 확인한다.
+// STALL=twice: 첫 시작은 짝이 안 맞는 엔진(local/native/engine-new)으로 오류를 내고, 다음 시작은 스레드를 묶는다.
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
 import {createReadStream,existsSync,mkdirSync,readFileSync,statSync,writeFileSync} from 'node:fs';
@@ -10,9 +12,18 @@ const [name='web-smoke',presses='11']=process.argv.slice(2);
 const out=resolve('local/native/runs',name),dist=resolve('app/dist'),prefix='/dbzrpg/';
 mkdirSync(out,{recursive:true});
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm','.json':'application/json'};
+const stall=process.env.STALL;let visits=0;
 const server=createServer((request,response)=>{
- const path=decodeURIComponent(new URL(request.url,'http://x').pathname),file=join(dist,path.slice(prefix.length)||'index.html');
+ const path=decodeURIComponent(new URL(request.url,'http://x').pathname);let file=join(dist,path.slice(prefix.length)||'index.html');
  if(!path.startsWith(prefix)||!resolve(file).startsWith(dist)||!existsSync(file)||statSync(file).isDirectory()){response.writeHead(404).end();return;}
+ // 세 번째 방문이 첫 시작이다(시험 자료 넣기, 글자 설정 이전 뒤 새로 열기).
+ if(file.endsWith('index.html'))visits++;
+ if(stall==='twice'&&visits===3&&file.endsWith('.wasm'))file=resolve('local/native/engine-new/mkxp-z_libretro.wasm');
+ if(stall&&visits===(stall==='twice'?4:3)&&/mkxp-z_libretro.*\.js$/.test(file)){
+  const text=readFileSync(file,'utf8'),hung=text.replace('try{invokeEntryPoint(msgData','try{Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0);invokeEntryPoint(msgData');
+  if(hung===text)throw Error('스레드 묶을 자리를 찾지 못함');
+  response.writeHead(200,{'Content-Type':'text/javascript','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}).end(hung);return;
+ }
  response.writeHead(200,{'Content-Type':types[extname(file)]??'application/octet-stream','Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'});
  createReadStream(file).pipe(response);
 });
@@ -43,14 +54,24 @@ try{
  result.ready=Math.round((Date.now()-t0)/1000);
  const read=async()=>log=await page.locator('#diagnostic-log').inputValue();
  await page.click('#start');
+ if(stall){
+  const from=Date.now();result.steps=[];const mark=s=>result.steps.push(`${Math.round((Date.now()-from)/1000)}초 ${s}`);
+  page.on('crash',()=>console.log(`${Math.round((Date.now()-from)/1000)}초 페이지 죽음`));
+ const trace=process.env.TRACE&&setInterval(async()=>{console.log(Math.round((Date.now()-from)/1000)+'초 방문'+visits+' '+await Promise.race([page.evaluate(()=>document.querySelector('#status').textContent+' | '+document.querySelector('#diagnostic-log').value.split('\n').slice(-2).join(' / ').slice(0,260)+' | '+JSON.stringify({...sessionStorage})),new Promise(r=>setTimeout(()=>r('무응답'),3000))]).catch(e=>e.message.slice(0,120)));},4000);
+ await page.locator('#restart-overlay').waitFor({state:'visible',timeout:60000});mark('다시 열림, 누르기 안내');
+  await page.screenshot({path:join(out,'restart.png')});await page.locator('#restart-overlay').click();mark('화면 누름');
+  if(stall==='twice'){await page.waitForFunction(()=>document.querySelector('#diagnostics').open,null,{timeout:100000});mark('두 번째 멈춤, 기록 열림');
+   result.overlay=await page.locator('#restart-overlay').isVisible();result.status=await page.locator('#status').textContent();await page.screenshot({path:join(out,'log.png')});result.started='확인 안 함';}
+ }
  for(const from=Date.now();Date.now()-from<60000&&!result.started;await page.waitForTimeout(500))result.started=(await read()).includes('Screen layout ready');
+ if(stall){result.retryCount=await page.evaluate(()=>sessionStorage.getItem('dbzrpg-start-retry'));}
  await page.waitForTimeout(3500);
- for(let i=1;i<=+presses;i++){
+ for(let i=1;i<=+presses&&stall!=='twice';i++){
   await page.keyboard.down('z');await page.waitForTimeout(150);await page.keyboard.up('z');await page.waitForTimeout(1700);
   await page.locator('#canvas').screenshot({path:join(out,String(i).padStart(2,'0')+'.png')});
  }
  // 필드 메뉴와 카드가 올라올 때까지 기다린 마지막 화면.
- await page.waitForTimeout(5000);await page.locator('#canvas').screenshot({path:join(out,'last.png')});
+ if(stall!=='twice'){await page.waitForTimeout(5000);await page.locator('#canvas').screenshot({path:join(out,'last.png')});}
  await read();
 }catch(error){result.errors.push(error.stack);process.exitCode=1;}
 finally{

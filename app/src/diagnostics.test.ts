@@ -49,10 +49,18 @@ it('타이틀 준비를 알리고 그 뒤에는 멈춤으로 보지 않는다',(
   d.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');d.runner('printErr','[libretro INFO] [mkxp-z stdout] [web-patch] Screen layout ready: item=640x480 help=112');
   vi.advanceTimersByTime(300000);expect(events).toEqual(['ready']);
 });
-it('일시정지 중이거나 실행 오류가 난 뒤에는 멈춤으로 보지 않는다',()=>{
+it('일시정지 중에는 멈춤으로 보지 않고 일반 오류가 나도 감시를 이어 간다',()=>{
   vi.useFakeTimers();const d=new Diagnostics(),stalls:string[]=[];d.onStall=last=>stalls.push(last);d.begin();d.started();
   d.runner('print','[OPFS] Mount OPFS at /nostalgist/persistent');d.watch.pause();vi.advanceTimersByTime(60000);expect(stalls).toHaveLength(0);
-  d.watch.resume();d.fail(Error('실제 오류'));vi.advanceTimersByTime(60000);expect(stalls).toHaveLength(0);
+  d.watch.resume();d.fail(Error('실제 오류'));vi.advanceTimersByTime(15000);expect(stalls).toHaveLength(0);vi.advanceTimersByTime(15000);expect(stalls).toHaveLength(1);
+});
+it('시작 중 엔진이 깨지는 오류가 나면 10초 안에 알린다',()=>{
+  vi.useFakeTimers();const d=new Diagnostics(),stalls:string[]=[];d.onStall=last=>stalls.push(last);d.begin();d.started();d.runner('print','Loading path cache...');
+  d.fail(new Error('RuntimeError: memory access out of bounds'));vi.advanceTimersByTime(10000);expect(stalls).toHaveLength(1);
+});
+it('앱이 잠들었다 깨어난 시간은 멈춤으로 세지 않는다',()=>{
+  vi.useFakeTimers();const d=new Diagnostics(),stalls:string[]=[];d.onStall=last=>stalls.push(last);d.begin();d.started();d.runner('print','[OPFS] Mount OPFS at /x');
+  vi.setSystemTime(Date.now()+300000);vi.advanceTimersByTime(5000);expect(stalls).toHaveLength(0);vi.advanceTimersByTime(25000);expect(stalls).toHaveLength(1);
 });
 it('루비 문법 경고 줄은 다음 실행용 기록에 남기지 않는다',()=>{
   vi.useFakeTimers();const store=new Map<string,string>();vi.stubGlobal('localStorage',{getItem:(k:string)=>store.get(k)??null,setItem:(k:string,v:string)=>{store.set(k,v);}});

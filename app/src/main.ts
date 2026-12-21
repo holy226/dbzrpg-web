@@ -11,7 +11,7 @@ import {recordEnvironment} from './capabilities';
 import {setAudioMuted,wakeAudio,onAudioRecovery} from './audio';
 import {createAppUpdater} from './app-update';
 import {finishGameFileWorker} from './game-file-worker';
-import {noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage} from './start-watchdog';
+import {noteStartStall,startStalls,clearStartRetry,takeStartRecovered,startRecoveredMessage} from './start-watchdog';
 
 diagnostics.install(window);
 
@@ -44,6 +44,7 @@ $('app').innerHTML=`<main><header><h1>드래곤볼Z RPG</h1><span class="muted" 
 <section id="app-updates"><p class="muted">현재 버전 <span id="build-version"></span></p><button id="check-update" type="button">새 판 확인 (새로고침)</button><p class="update-message" role="status" aria-live="polite"></p></section></main>
 <aside id="audio-recovery" role="status" aria-live="polite" hidden><button id="audio-retry" type="button">소리 켜기 — 탭</button></aside>
 <aside id="update-banner" role="status" aria-live="polite" hidden><button id="update-notice" type="button">새 버전 있음 — 탭하면 다시 시작</button></aside>
+<button id="restart-overlay" type="button" hidden><strong>화면을 누르면 다시 시작합니다</strong><span>게임이 켜지다 멈춰서 새로 열었습니다. 저장한 게임은 그대로 있습니다.</span></button>
 <div id="overlay" hidden><section class="card"><h2>일시정지</h2><div class="toolbar"><button id="resume" class="primary">게임 계속</button><button id="return-title">타이틀로 돌아가기</button><button id="export">세이브 내보내기</button><button id="open-diagnostics" aria-expanded="false" aria-controls="diagnostics">진단</button></div><label for="text-quality">글자</label><select id="text-quality" aria-label="글자 품질"><option value="high">고화질</option><option value="basic">기본</option></select><p id="text-quality-note" class="muted" role="status">고화질이 기본입니다. 느린 기기는 기본을 선택하세요. 변경은 다음 실행부터 적용됩니다.</p><label for="text-shadow">글자 그림자</label><select id="text-shadow" aria-label="글자 그림자"><option value="off">끔</option><option value="on">켬</option></select><p id="text-shadow-note" class="muted" role="status">그림자는 기본으로 끕니다. 변경은 다음 실행부터 적용됩니다.</p><label for="restore">세이브 ZIP 가져오기</label><input id="restore" type="file" accept=".zip"><p class="muted">같은 슬롯은 백업 파일로 교체됩니다. 복원한 뒤 페이지를 다시 열어 주세요.</p><p id="save-status" role="status"></p><button id="reload" hidden>저장 완료 · 다시 열기</button><p class="muted">현재 버전 <span id="build-version-menu"></span></p><button id="check-update-menu" type="button">새 판 확인 (새로고침)</button><p class="update-message" role="status" aria-live="polite"></p></section></div>`;
 function button(id:string){const c=controls[id as keyof typeof controls];const symbols:Record<string,string>={l:'L1',fast:'L2',z:'R2',r:'R1',menu:'X',y:'Y',confirm:'A',cancel:'B',select:'SELECT',start:'START'};const label=id==='menu'?'스카우터':id==='cancel'?'취소':c.label;return `<button type="button" data-control="${id}" aria-label="${symbols[id]?symbols[id]+' · ':''}${c.label}" aria-pressed="false"><span>${symbols[id]??c.label}</span>${symbols[id]?`<small>${label}</small>`:''}</button>`;}
 onAudioRecovery(needed=>{$('audio-recovery').hidden=!needed;});
@@ -73,10 +74,10 @@ const runner=new GameRunner(), mux=new InputMux((b,d)=>runner.input(b,d));let bu
 const startRecovered=takeStartRecovered(sessionStorage);
 // 시작하다 엔진이 출력 없이 멈추면 같은 문서에서 되살리지 않고 실행 환경을 새로 연다.
 diagnostics.onReady=()=>clearStartRetry(sessionStorage);
-// 멈춘 코어를 종료하려다 같이 묶일 수 있어 종료 호출 없이 바로 새로 연다. 같은 탭에서 두 번째부터는 느린 시작일 수 있어 기다린다.
-diagnostics.onStall=()=>{if(!running&&!starting)return;const count=noteStartStall(sessionStorage);
-  if(count>1){diagnostics.log('시작 멈춤',`${count}번째 · 이미 한 번 새로 열었으므로 계속 기다립니다.`);diagnostics.save();return;}
-  mux.clear();diagnostics.log('시작 멈춤','실행 환경을 새로 엽니다.');diagnostics.save();status('게임 엔진이 멈춰 다시 여는 중…');location.reload();};
+// 멈춘 코어를 종료하려다 같이 묶일 수 있어 종료 호출 없이 바로 새로 연다. 두 번째부터는 두 배로 기다리고, 또 멈추면 다시 시작하지 않고 기록을 보여 준다.
+diagnostics.onStall=()=>{if(running||starting)reopenEngine();};
+function reopenEngine(){const count=noteStartStall(sessionStorage);
+  mux.clear();diagnostics.log('시작 멈춤',`${count}번째 · 실행 환경을 새로 엽니다.`);diagnostics.save();status('게임 엔진이 멈춰 다시 여는 중…');location.reload();}
 let activeQuality:TextQuality='high';let textQuality:TextQuality='high';let textShadow=false;
 const status=(s:string)=>{$('status').textContent=s;};
 const buildVersion=import.meta.env.VITE_APP_BUILD_VERSION??'dev';
@@ -145,7 +146,7 @@ async function importGame(data:Record<string,unknown>){if(busy)return;busy=true;
 $('zip-form').addEventListener('submit',e=>{e.preventDefault();const original=$<HTMLInputElement>('original').files?.[0],patch=$<HTMLInputElement>('patch').files?.[0],password=$<HTMLInputElement>('password').value;$<HTMLInputElement>('password').value='';if(original&&patch)void importGame({original,patch,password});});
 $('bundle').addEventListener('change',()=>{const bundle=$<HTMLInputElement>('bundle').files?.[0];if(bundle)void importGame({bundle});});
 $('replace').onclick=()=>{$('setup').hidden=false;$('ready').hidden=true;};
-$('start').onclick=async()=>{if(running||starting||busy||!displayReady)return;starting=true;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');activeQuality=await readBundleTextQuality(await gameBlob(game));const skipOpening=titleReturn;titleReturn=false;await runner.start(game,$<HTMLCanvasElement>('canvas'),activeQuality,skipOpening);running=true;status('');await runner.unlockAudio();}catch(e){running=false;document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}finally{starting=false;}};
+$('start').onclick=async()=>{if(running||starting||busy||!displayReady)return;starting=true;void runner.unlockAudio().catch(e=>diagnostics.log('오디오 활성화 실패',e));$<HTMLButtonElement>('start').disabled=true;status('게임 실행기를 여는 중…');try{const game=await activeGame();if(!game)throw Error('먼저 게임 파일을 넣어 주세요.');await navigator.storage.persist?.();$('screen').style.display='block';$('play').style.display='block';$('ready').hidden=true;$('help').hidden=true;$<HTMLDetailsElement>('diagnostics').open=false;document.body.classList.add('playing');activeQuality=await readBundleTextQuality(await gameBlob(game));const skipOpening=titleReturn;titleReturn=false;diagnostics.watch.patience=startStalls(sessionStorage)?2:1;await runner.start(game,$<HTMLCanvasElement>('canvas'),activeQuality,skipOpening);running=true;status('');await runner.unlockAudio();}catch(e){running=false;document.body.classList.remove('playing');$('help').hidden=false;diagnostics.fail(e);if(runner.engineTouched){reopenEngine();return;}status('실행 실패: '+(e as Error).message);$('ready').hidden=false;$<HTMLButtonElement>('start').disabled=false;}finally{starting=false;}};
 let muted=false;
 $('sound').onclick=()=>{muted=!muted;$('sound').setAttribute('aria-pressed',String(muted));$('sound').setAttribute('aria-label',muted?'소리 켜기':'소리 끄기');$('sound').querySelector('small')!.textContent=muted?'소리 꺼짐':'소리 켜짐';void setAudioMuted(muted).catch(e=>status('소리 전환 실패: '+e.message));};
 $('pause').onclick=()=>{mux.clear();runner.pause();$('overlay').hidden=false;};$('resume').onclick=()=>{$('overlay').hidden=true;runner.resume();};
@@ -164,5 +165,11 @@ function checkOfflineReady(){
   controller.postMessage({type:'CACHE_APP'},[channel.port2]);
 }
 if(updater)navigator.serviceWorker.addEventListener('controllerchange',checkOfflineReady);
-async function boot(){try{textQuality=normalizeTextQuality(await kv(TEXT_QUALITY_KEY));$<HTMLSelectElement>('text-quality').value=textQuality;textShadow=normalizeTextShadow(await kv(TEXT_SHADOW_KEY));$<HTMLSelectElement>('text-shadow').value=textShadow?'on':'off';await refresh();await prepareSavedGame();const previousStall=diagnostics.previousStall();if(startRecovered&&displayReady&&await activeGame())status(startRecoveredMessage(startRecovered));else if(previousStall&&displayReady&&await activeGame())status(previousStall+' · 「게임 시작」을 다시 눌러 보세요.');else if(titleReturn&&displayReady&&await activeGame())status('타이틀 복귀 준비 완료 · 「게임 시작」을 누르면 오프닝 없이 바로 타이틀로 갑니다.');if(!updater)throw Error('이 브라우저는 오프라인 설치를 지원하지 않습니다.');await updater.start(import.meta.env.BASE_URL);await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller){await new Promise<void>(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));}if(!crossOriginIsolated){status('격리 환경을 적용하는 중입니다.');return;}checkOfflineReady();}catch(e){status((e as Error).message);}}
+// 첫 멈춤은 화면 어디든 한 번 눌러 다시 시작한다. 반복되면 시작을 권하지 않고 기록을 연다.
+function showStartRecovered(count:number){
+  status(startRecoveredMessage(count));
+  if(count>1){$<HTMLDetailsElement>('diagnostics').open=true;return;}
+  const overlay=$('restart-overlay');overlay.hidden=false;overlay.onclick=()=>{overlay.hidden=true;$('start').click();};
+}
+async function boot(){try{textQuality=normalizeTextQuality(await kv(TEXT_QUALITY_KEY));$<HTMLSelectElement>('text-quality').value=textQuality;textShadow=normalizeTextShadow(await kv(TEXT_SHADOW_KEY));$<HTMLSelectElement>('text-shadow').value=textShadow?'on':'off';await refresh();await prepareSavedGame();const previousStall=diagnostics.previousStall();if(startRecovered&&displayReady&&await activeGame())showStartRecovered(startRecovered);else if(previousStall&&displayReady&&await activeGame())status(previousStall+' · 「게임 시작」을 다시 눌러 보세요.');else if(titleReturn&&displayReady&&await activeGame())status('타이틀 복귀 준비 완료 · 「게임 시작」을 누르면 오프닝 없이 바로 타이틀로 갑니다.');if(!updater)throw Error('이 브라우저는 오프라인 설치를 지원하지 않습니다.');await updater.start(import.meta.env.BASE_URL);await navigator.serviceWorker.ready;if(!navigator.serviceWorker.controller){await new Promise<void>(resolve=>navigator.serviceWorker.addEventListener('controllerchange',()=>resolve(),{once:true}));}if(!crossOriginIsolated){status('격리 환경을 적용하는 중입니다.');return;}checkOfflineReady();}catch(e){status((e as Error).message);}}
 void boot();

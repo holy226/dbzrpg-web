@@ -8,6 +8,8 @@ import { type GameRecord, directory, gameBlob, opfsRoot, listSaves, restoreSaves
 const MOUNT='/nostalgist/persistent';
 export class GameRunner {
   instance?:Nostalgist;
+  // 실행기를 만들기 시작했는지. 이 뒤의 실패는 같은 문서에서 되살리지 못한다.
+  engineTouched=false;
   private fallback=false;
   private timer?:ReturnType<typeof setInterval>;
   private restoring=false;
@@ -32,6 +34,7 @@ export class GameRunner {
     diagnostics.stage(useOpfs?'실행기 받는 중 · OPFS 직접 실행…':'게임을 메모리로 읽는 중…');
     const rom=useOpfs?undefined:{fileName:'dbzrpg.mkxpz',fileContent:await gameBlob(record)};
     diagnostics.stage('실행기 받는 중 · WASM/워커 초기화 대기…');
+    this.engineTouched=true;
     this.instance=await Nostalgist.prepare({
       core:{name:'mkxp-z',js:new URL(runnerScript,base).href,wasm:new URL('runner/mkxp-z_libretro.wasm',base).href},
       rom,element:canvas,size,

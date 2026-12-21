@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {StartWatchdog,noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage,START_RETRY_KEY,START_RECOVERED_KEY} from './start-watchdog';
+import {StartWatchdog,startStalls,noteStartStall,clearStartRetry,takeStartRecovered,startRecoveredMessage,START_RETRY_KEY,START_RECOVERED_KEY} from './start-watchdog';
 const memory=()=>{const m=new Map<string,string>();return {getItem:(k:string)=>m.get(k)??null,setItem:(k:string,v:string)=>{m.set(k,v);},removeItem:(k:string)=>{m.delete(k);},m};};
 const clock=()=>{let t=0;return {now:()=>t,add:(ms:number)=>{t+=ms;}};};
 it('저장소를 연 직후 20초 넘게 출력이 없으면 멈춤으로 본다',()=>{
@@ -14,7 +14,7 @@ it('경로 캐시처럼 원래 오래 걸리는 단계는 기다린다',()=>{
 });
 it('그 밖의 단계는 90초까지 기다리고 출력이 오면 다시 센다',()=>{
   const c=clock(),w=new StartWatchdog(c.now);w.begin();
-  c.add(89000);expect(w.stalled()).toBe(false);w.output('RGSS version 2');c.add(89000);expect(w.stalled()).toBe(false);
+  w.output('=== Build ===');c.add(89000);expect(w.stalled()).toBe(false);w.output('RGSS version 2');c.add(89000);expect(w.stalled()).toBe(false);
   c.add(1001);expect(w.stalled()).toBe(true);
 });
 it('타이틀 화면 준비 뒤에는 감시하지 않는다',()=>{
@@ -36,13 +36,25 @@ it('멈출 때마다 횟수를 세고 다시 연 뒤 한 번만 알려 주며 �
   clearStartRetry(s);expect(s.m.has(START_RETRY_KEY)).toBe(false);expect(noteStartStall(s)).toBe(1);
 });
 it('다시 연 뒤 안내는 첫 멈춤과 반복 멈춤을 구분한다',()=>{
-  expect(startRecoveredMessage(1)).toContain('「게임 시작」을 다시');
+  expect(startRecoveredMessage(1)).toContain('화면을 한 번 누르면');
   expect(startRecoveredMessage(2)).toContain('완전히 닫았다가');expect(startRecoveredMessage(2)).toContain('진단 기록');
 });
 it('게임 프레임 보고가 한 번이라도 오면 실행 중으로 보고 감시를 끈다',()=>{
   const c=clock(),w=new StartWatchdog(c.now);w.begin();w.output('[OPFS] Mount OPFS at /nostalgist/persistent');
   expect(w.output('[mkxp-z stdout] [WP_FRAME]\t60\t2000\tScene_Map')).toBe('ready');c.add(3600000);expect(w.stalled()).toBe(false);
 });
+it('시작했는데 출력이 하나도 없으면 30초 뒤 멈춤으로 본다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();c.add(30000);expect(w.stalled()).toBe(false);c.add(1);expect(w.stalled()).toBe(true);
+  w.begin();w.output('[INFO] Setting real canvas size: 1280 x 960');c.add(30001);expect(w.stalled()).toBe(true);
+});
+it('두 번째 시도는 느린 시작일 수 있어 두 배로 기다린다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.patience=2;w.begin();c.add(60000);expect(w.stalled()).toBe(false);c.add(1);expect(w.stalled()).toBe(true);
+});
+it('엔진이 깨진 오류 뒤에는 5초만 기다리고 앱이 잠든 시간은 세지 않는다',()=>{
+  const c=clock(),w=new StartWatchdog(c.now);w.begin();w.output('Loading path cache...');w.broken();c.add(5001);expect(w.stalled()).toBe(true);
+  w.begin();w.output('Loading path cache...');c.add(100000);w.touch();c.add(100000);expect(w.stalled()).toBe(false);
+});
+it('멈춘 횟수를 지우지 않고 읽는다',()=>{const s=memory();expect(startStalls(s)).toBe(0);noteStartStall(s);expect(startStalls(s)).toBe(1);expect(startStalls(s)).toBe(1);});
 it('시작 뒤 10분이 지나면 어떤 단계든 감시를 끈다',()=>{
   const c=clock(),w=new StartWatchdog(c.now);w.begin();
   for(let i=0;i<12;i++){c.add(55000);w.output('긴 시작 단계 '+i);}
